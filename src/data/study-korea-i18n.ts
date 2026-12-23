@@ -24,6 +24,26 @@ export interface StudyDictionary {
   };
   heroTitle: string;
   heroSummary: string;
+  quickMatch: {
+    heading: string;
+    formulaNote: string;
+    programLabel: string;
+    regionLabel: string;
+    anywhere: string;
+    budgetLabel: string;
+    budgetAll: string;
+    priorityLabel: string;
+    priorityTop: string;
+    priorityBalanced: string;
+    priorityBudget: string;
+    colUniversity: string;
+    colRegionType: string;
+    colEstAnnual: string;
+    colOfficial: string;
+    emptyMessage: string;
+    expandRegionBtn: string;
+    closestBudgetBtn: string;
+  };
   filters: {
     all: string;
     seoul: string;
@@ -132,6 +152,27 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     heroTitle: "Studying in Korea",
     heroSummary:
       "50 Korean universities — tuition, location, intake schedule, and official links.",
+    quickMatch: {
+      heading: "Quick Match",
+      formulaNote:
+        "Basis: program tuition + regional monthly housing & living est. × 10 months.",
+      programLabel: "Program",
+      regionLabel: "Region",
+      anywhere: "Anywhere",
+      budgetLabel: "Annual Budget",
+      budgetAll: "Any",
+      priorityLabel: "Priority",
+      priorityTop: "Top-tier",
+      priorityBalanced: "Balanced",
+      priorityBudget: "Budget-friendly",
+      colUniversity: "University",
+      colRegionType: "Region / Type",
+      colEstAnnual: "Est. Annual Total",
+      colOfficial: "Official",
+      emptyMessage: "No match in this budget/region.",
+      expandRegionBtn: "Expand to Anywhere",
+      closestBudgetBtn: "Show closest budget",
+    },
     filters: {
       all: "All",
       seoul: "Seoul",
@@ -259,6 +300,27 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     heroTitle: "Du học Hàn Quốc",
     heroSummary:
       "50 trường đại học Hàn Quốc — học phí, vị trí, lịch tuyển sinh và liên kết chính thức.",
+    quickMatch: {
+      heading: "Gợi ý nhanh",
+      formulaNote:
+        "Cơ sở: học phí theo hệ + nhà ở & sinh hoạt ước tính theo khu vực × 10 tháng.",
+      programLabel: "Hệ đào tạo",
+      regionLabel: "Khu vực",
+      anywhere: "Mọi nơi",
+      budgetLabel: "Ngân sách năm",
+      budgetAll: "Không giới hạn",
+      priorityLabel: "Ưu tiên",
+      priorityTop: "Top đầu",
+      priorityBalanced: "Cân bằng",
+      priorityBudget: "Tiết kiệm",
+      colUniversity: "Trường",
+      colRegionType: "Khu vực / Loại",
+      colEstAnnual: "Ước tính / năm",
+      colOfficial: "Chính thức",
+      emptyMessage: "Không có trường phù hợp với ngân sách/khu vực này.",
+      expandRegionBtn: "Mở rộng ra mọi nơi",
+      closestBudgetBtn: "Xem mức ngân sách gần nhất",
+    },
     filters: {
       all: "Tất cả",
       seoul: "Seoul",
@@ -384,6 +446,26 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     },
     heroTitle: "韩国留学指南",
     heroSummary: "韩国50所主要大学 — 参考学费、位置、申请窗口与官网链接。",
+    quickMatch: {
+      heading: "快速筛选",
+      formulaNote: "估算口径：阶段学费 + 地区月住宿与生活费估算 × 10个月。",
+      programLabel: "就读阶段",
+      regionLabel: "目标地区",
+      anywhere: "不限地区",
+      budgetLabel: "年度预算上限",
+      budgetAll: "不限",
+      priorityLabel: "优先级",
+      priorityTop: "顶尖优先",
+      priorityBalanced: "均衡",
+      priorityBudget: "预算优先",
+      colUniversity: "大学",
+      colRegionType: "地区 / 性质",
+      colEstAnnual: "年度估算总计",
+      colOfficial: "官方",
+      emptyMessage: "当前预算或地区下暂无匹配大学。",
+      expandRegionBtn: "扩展至不限地区",
+      closestBudgetBtn: "查看最接近预算的大学",
+    },
     filters: {
       all: "全部",
       seoul: "首尔",

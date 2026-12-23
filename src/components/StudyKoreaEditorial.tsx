@@ -85,6 +85,36 @@ function formatCurrencyWithCode(krw: number, currency: CurrencyCode): string {
   return formatMoney(krw, "VND");
 }
 
+type PriorityType = "top" | "balanced" | "budget";
+type BudgetTier = "tier1" | "tier2" | "tier3" | "any";
+
+// Transparent regional monthly housing + living estimate for Quick Match (10 mo basis, Est.)
+const REGIONAL_MONTHLY_EST_KRW: Record<StudyRegion, number> = {
+  seoul: 1100000, // ~550k housing + ~550k living
+  metro: 920000, // ~420k housing + ~500k living
+  regional: 830000, // ~350k housing + ~480k living
+};
+
+// Fixed KRW caps aligned roughly to <$12k, <$16k, <$20k, and Any
+const BUDGET_TIERS: Array<{ id: BudgetTier; capKRW: number }> = [
+  { id: "tier1", capKRW: 16000000 },
+  { id: "tier2", capKRW: 21400000 },
+  { id: "tier3", capKRW: 26700000 },
+  { id: "any", capKRW: Infinity },
+];
+
+function formatBudgetShort(capKRW: number, currency: CurrencyCode): string {
+  const rate = fxRates.rates[currency];
+  const val = capKRW * rate;
+  if (currency === "VND") {
+    return `≤ ${Math.round(val / 1000000).toLocaleString("en-US")}M VND`;
+  }
+  if (currency === "CNY") {
+    return `≤ ¥${Math.round(val / 1000).toLocaleString("en-US")}k`;
+  }
+  return `≤ $${Math.round(val / 1000).toLocaleString("en-US")}k`;
+}
+
 function getProgramTuition(
   uni: InternationalUniversityRecord,
   program: ProgramType
@@ -110,6 +140,10 @@ export function StudyKoreaEditorial({
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
   const [program, setProgram] = useState<ProgramType>("bachelor");
+  const [matchRegion, setMatchRegion] = useState<StudyRegion | "anywhere">("anywhere");
+  const [matchBudget, setMatchBudget] = useState<BudgetTier>("tier2");
+  const [matchPriority, setMatchPriority] = useState<PriorityType>("balanced");
+
   const [annualTuition, setAnnualTuition] = useState<number>(
     universities[0]?.annualTuitionKRW ?? 6010000
   );
@@ -117,6 +151,80 @@ export function StudyKoreaEditorial({
   const [monthlyLiving, setMonthlyLiving] = useState<number>(500000);
   const [months, setMonths] = useState<10 | 12>(12);
   const [activePreset, setActivePreset] = useState<PresetId>("dorm");
+
+  // Compute transparent 10-month estimated annual total for every university
+  const withEstAnnual = useMemo(() => {
+    return universities.map((u) => {
+      const tuition = getProgramTuition(u, program);
+      const estAnnualKRW = tuition + REGIONAL_MONTHLY_EST_KRW[u.region] * 10;
+      return { uni: u, estAnnualKRW };
+    });
+  }, [universities, program]);
+
+  const activeBudgetCap =
+    BUDGET_TIERS.find((b) => b.id === matchBudget)?.capKRW ?? Infinity;
+
+  const quickMatchResults = useMemo(() => {
+    const candidates = withEstAnnual.filter((item) => {
+      if (matchRegion !== "anywhere" && item.uni.region !== matchRegion) {
+        return false;
+      }
+      if (item.estAnnualKRW > activeBudgetCap) {
+        return false;
+      }
+      return true;
+    });
+
+    if (candidates.length === 0) return [];
+
+    const costs = candidates.map((c) => c.estAnnualKRW);
+    const minCost = Math.min(...costs);
+    const maxCost = Math.max(...costs);
+    const costSpan = Math.max(1, maxCost - minCost);
+
+    const sorted = [...candidates].sort((a, b) => {
+      if (matchPriority === "top") {
+        if (a.uni.rank !== b.uni.rank) return a.uni.rank - b.uni.rank;
+        return a.estAnnualKRW - b.estAnnualKRW;
+      }
+      if (matchPriority === "budget") {
+        if (a.estAnnualKRW !== b.estAnnualKRW) return a.estAnnualKRW - b.estAnnualKRW;
+        return a.uni.rank - b.uni.rank;
+      }
+      // Balanced: 55% rank norm + 45% cost norm (lower is better)
+      const scoreA =
+        ((a.uni.rank - 1) / Math.max(1, universities.length - 1)) * 0.55 +
+        ((a.estAnnualKRW - minCost) / costSpan) * 0.45;
+      const scoreB =
+        ((b.uni.rank - 1) / Math.max(1, universities.length - 1)) * 0.55 +
+        ((b.estAnnualKRW - minCost) / costSpan) * 0.45;
+      return scoreA - scoreB;
+    });
+
+    return sorted.slice(0, 5);
+  }, [withEstAnnual, matchRegion, activeBudgetCap, matchPriority, universities.length]);
+
+  const handleExpandToClosestBudget = () => {
+    const inRegion = withEstAnnual.filter((item) =>
+      matchRegion === "anywhere" ? true : item.uni.region === matchRegion
+    );
+    if (inRegion.length === 0) {
+      setMatchRegion("anywhere");
+      return;
+    }
+    const minInRegion = Math.min(...inRegion.map((item) => item.estAnnualKRW));
+    const nextTier = BUDGET_TIERS.find((t) => t.capKRW >= minInRegion);
+    setMatchBudget(nextTier ? nextTier.id : "any");
+  };
+
+  const handleSelectFromMatch = (u: InternationalUniversityRecord) => {
+    setSelectedSlug(u.slug);
+    setAnnualTuition(getProgramTuition(u, program));
+    const targetEl = document.getElementById("explore");
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -321,6 +429,240 @@ export function StudyKoreaEditorial({
             </span>
           </div>
         </div>
+      </section>
+
+      {/* Quick Match — transparent client-side rule-based shortlist (max 5) */}
+      <section id="quick-match" className="scroll-mt-20 space-y-6">
+        <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+          <h2 className="text-lg font-semibold tracking-tight text-[#181816]">
+            {dict.quickMatch.heading}
+          </h2>
+          <span className="text-[11px] text-[#7D7E78]">
+            {dict.quickMatch.formulaNote}
+          </span>
+        </div>
+
+        {/* Minimal inline controls */}
+        <div className="grid grid-cols-1 gap-5 border-y border-[#DFDAD0] py-5 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Program (shared with Cost calculator) */}
+          <div className="space-y-2">
+            <span className="block text-[11px] font-medium text-[#5C5D57]">
+              {dict.quickMatch.programLabel}
+            </span>
+            <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
+              {(
+                [
+                  { id: "bachelor", label: dict.cost.programBachelor.split(" (")[0] },
+                  { id: "master", label: dict.cost.programMaster.split(" (")[0] },
+                  { id: "language", label: dict.cost.programLanguage.split(" (")[0] },
+                ] as const
+              ).map((item) => {
+                const active = program === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectProgram(item.id)}
+                    className={`pb-0.5 transition-colors ${
+                      active
+                        ? "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
+                        : "text-[#5C5D57] hover:text-[#181816]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Preferred Region */}
+          <div className="space-y-2">
+            <span className="block text-[11px] font-medium text-[#5C5D57]">
+              {dict.quickMatch.regionLabel}
+            </span>
+            <div className="flex flex-wrap items-center gap-3.5 text-xs sm:text-sm">
+              {(["anywhere", "seoul", "metro", "regional"] as const).map((r) => {
+                const active = matchRegion === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setMatchRegion(r)}
+                    className={`pb-0.5 transition-colors ${
+                      active
+                        ? "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
+                        : "text-[#5C5D57] hover:text-[#181816]"
+                    }`}
+                  >
+                    {r === "anywhere" ? dict.quickMatch.anywhere : dict.filters[r]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Annual Budget Cap (4 steps in active currency) */}
+          <div className="space-y-2">
+            <span className="block text-[11px] font-medium text-[#5C5D57]">
+              {dict.quickMatch.budgetLabel} ({dict.currency})
+            </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+              {BUDGET_TIERS.map((b) => {
+                const active = matchBudget === b.id;
+                const label =
+                  b.id === "any"
+                    ? dict.quickMatch.budgetAll
+                    : formatBudgetShort(b.capKRW, dict.currency);
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setMatchBudget(b.id)}
+                    className={`pb-0.5 transition-colors tabular-nums ${
+                      active
+                        ? "border-b-2 border-[#477269] font-semibold text-[#181816]"
+                        : "text-[#5C5D57] hover:text-[#181816]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Priority */}
+          <div className="space-y-2">
+            <span className="block text-[11px] font-medium text-[#5C5D57]">
+              {dict.quickMatch.priorityLabel}
+            </span>
+            <div className="flex flex-wrap items-center gap-3.5 text-xs sm:text-sm">
+              {(
+                [
+                  { id: "top", label: dict.quickMatch.priorityTop },
+                  { id: "balanced", label: dict.quickMatch.priorityBalanced },
+                  { id: "budget", label: dict.quickMatch.priorityBudget },
+                ] as const
+              ).map((p) => {
+                const active = matchPriority === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => setMatchPriority(p.id)}
+                    className={`pb-0.5 transition-colors ${
+                      active
+                        ? "border-b-2 border-[#181816] font-semibold text-[#181816]"
+                        : "text-[#5C5D57] hover:text-[#181816]"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Results: Clean hairline horizontal list (max 5 rows) */}
+        {quickMatchResults.length === 0 ? (
+          <div className="flex flex-col items-start justify-between gap-4 border-b border-[#DFDAD0] py-6 sm:flex-row sm:items-center">
+            <p className="text-sm text-[#5C5D57]">
+              {dict.quickMatch.emptyMessage}
+            </p>
+            <div className="flex flex-wrap items-center gap-5 text-xs font-semibold">
+              {matchRegion !== "anywhere" && (
+                <button
+                  type="button"
+                  onClick={() => setMatchRegion("anywhere")}
+                  className="border-b border-[#1F3A5F] pb-0.5 text-[#1F3A5F] hover:opacity-75"
+                >
+                  {dict.quickMatch.expandRegionBtn}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleExpandToClosestBudget}
+                className="border-b border-[#477269] pb-0.5 text-[#477269] hover:opacity-75"
+              >
+                {dict.quickMatch.closestBudgetBtn}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <div className="min-w-[620px]">
+              <div className="grid grid-cols-[2.2fr_1.1fr_1.1fr_0.7fr] gap-3 border-b border-[#181816] pb-2.5 text-[11px] font-medium text-[#5C5D57]">
+                <span>{dict.quickMatch.colUniversity}</span>
+                <span>{dict.quickMatch.colRegionType}</span>
+                <span className="text-right">{dict.quickMatch.colEstAnnual}</span>
+                <span className="text-right">{dict.quickMatch.colOfficial}</span>
+              </div>
+              <ul className="divide-y divide-[#DFDAD0]">
+                {quickMatchResults.map(({ uni, estAnnualKRW }) => {
+                  const isSelected = selectedSlug === uni.slug;
+                  return (
+                    <li
+                      key={uni.slug}
+                      onClick={() => handleSelectFromMatch(uni)}
+                      className={`grid cursor-pointer grid-cols-[2.2fr_1.1fr_1.1fr_0.7fr] items-center gap-3 py-3.5 text-sm transition-colors hover:bg-[#EFEBE2]/60 ${
+                        isSelected ? "bg-[#EFEBE2]/80" : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate font-semibold text-[#181816]">
+                          {uni.nameEn}
+                        </span>
+                        <span className="block truncate text-[11px] text-[#5C5D57]">
+                          {uni.nameKo}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs text-[#5C5D57]">
+                        <span>{regionText(uni.region)}</span>
+                        <span className="text-[#CFC9BC]">/</span>
+                        <span
+                          className={
+                            uni.establishment === "public"
+                              ? "font-medium text-[#477269]"
+                              : "font-medium text-[#1F3A5F]"
+                          }
+                        >
+                          {typeText(uni.establishment)}
+                        </span>
+                      </div>
+
+                      <div className="text-right tabular-nums">
+                        <span className="block text-sm font-semibold text-[#181816]">
+                          {formatMoney(estAnnualKRW, dict.currency)}{" "}
+                          <span className="text-[10px] font-normal text-[#7D7E78]">
+                            {dict.cost.estTag}
+                          </span>
+                        </span>
+                        <span className="block text-[10px] text-[#7D7E78]">
+                          ₩{Math.round(estAnnualKRW).toLocaleString("en-US")}
+                        </span>
+                      </div>
+
+                      <div className="text-right">
+                        <a
+                          href={uni.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-0.5 text-xs font-medium text-[#1F3A5F] underline-offset-4 hover:underline"
+                        >
+                          {dict.directory.officialLink} ↗
+                        </a>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 2. Explore — Real KOSTAT province map + focused university */}
