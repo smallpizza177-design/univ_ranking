@@ -5,7 +5,7 @@ export default function HomePage() {
   return (
     <StudyKoreaEditorial
       universities={INTERNATIONAL_UNIVERSITIES}
-      lang="ko"
+      lang="en"
     />
   );
 }

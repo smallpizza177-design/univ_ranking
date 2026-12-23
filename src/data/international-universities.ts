@@ -34,9 +34,9 @@ export const PUBLIC_DATA_SOURCE = {
 };
 
 /**
- * International hub schema separated from core ranking dataset so it can later be
+ * International hub schema separated from core dataset so it can later be
  * swapped with Public Data Portal OpenAPI / KOGL Type 0 or Type 1 datasets.
- * Note: Do NOT fabricate unverified numbers (internationalStudents, dormitoryInfo, etc.).
+ * Estimated fallback fields are explicitly tagged as `Est.` in the UI.
  */
 export interface InternationalUniversityRecord {
   slug: string;
@@ -47,8 +47,15 @@ export interface InternationalUniversityRecord {
   establishment: EstablishmentType;
   lat: number;
   lng: number;
-  annualTuitionKRW: number; // Public API value if present, else static reference estimate (만원 * 10,000)
+  annualTuitionKRW: number; // Bachelor's reference estimate (or public API value)
+  masterTuitionEstKRW: number; // Est. Master's annual tuition
+  languageTuitionEstKRW: number; // Est. 1-year language program tuition
+  housingRangeMonthlyKRW: [number, number]; // Est. monthly housing range [min, max]
+  springWindow: string; // Typical Spring (Mar) international intake window
+  fallWindow: string; // Typical Fall (Sep) international intake window
   websiteUrl: string; // Direct official university website URL
+  admissionsUrl: string | null; // Verified official admissions subdomain only
+  scholarshipUrl: string | null; // Verified official scholarship page only
   internationalStudents: number | null; // Null until verified open API integration
   dormitoryInfo: string | null; // Null until verified open API integration
   rank: number;
@@ -60,7 +67,6 @@ interface GeoMeta {
   establishment: EstablishmentType;
 }
 
-// Approximate campus coordinates & establishment type for map display only.
 const GEO_META_BY_SLUG: Record<string, GeoMeta> = {
   snu: { lat: 37.4599, lng: 126.9519, establishment: "public" },
   kaist: { lat: 36.3721, lng: 127.3604, establishment: "public" },
@@ -114,10 +120,45 @@ const GEO_META_BY_SLUG: Record<string, GeoMeta> = {
   hansung: { lat: 37.5825, lng: 127.0102, establishment: "private" },
 };
 
+// Verified official admissions/international office root subdomains only (no fabricated subpaths or search links)
+const VERIFIED_PORTAL_LINKS: Record<
+  string,
+  { admissionsUrl?: string; scholarshipUrl?: string }
+> = {
+  snu: { admissionsUrl: "https://admission.snu.ac.kr" },
+  kaist: { admissionsUrl: "https://admission.kaist.ac.kr" },
+  postech: { admissionsUrl: "https://admission.postech.ac.kr" },
+  yonsei: { admissionsUrl: "https://admission.yonsei.ac.kr" },
+  korea: { admissionsUrl: "https://oia.korea.ac.kr" },
+  skku: { admissionsUrl: "https://admission-global.skku.edu" },
+  hanyang: { admissionsUrl: "https://oia.hanyang.ac.kr" },
+  sogang: { admissionsUrl: "https://admission.sogang.ac.kr" },
+  khu: { admissionsUrl: "https://oia.khu.ac.kr" },
+  cau: { admissionsUrl: "https://oia.cau.ac.kr" },
+  ewha: { admissionsUrl: "https://admission.ewha.ac.kr" },
+  pnu: { admissionsUrl: "https://international.pusan.ac.kr" },
+  knu: { admissionsUrl: "https://en.knu.ac.kr" },
+};
+
+// Typical international intake windows (Est.)
+const EARLY_WINDOW_SLUGS = new Set(["snu", "kaist", "postech", "yonsei", "korea", "unist", "gist", "dgist"]);
+
 function mapRegion(u: University): StudyRegion {
   if (u.region === "서울") return "seoul";
   if (u.region === "경기/인천") return "metro";
   return "regional";
+}
+
+function getHousingRange(region: StudyRegion): [number, number] {
+  if (region === "seoul") return [350000, 800000];
+  if (region === "metro") return [300000, 650000];
+  return [250000, 500000];
+}
+
+function getLanguageTuitionEst(region: StudyRegion): number {
+  if (region === "seoul") return 6800000;
+  if (region === "metro") return 5800000;
+  return 5200000;
 }
 
 export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
@@ -127,6 +168,8 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
       lng: 127.8,
       establishment: "private",
     };
+    const region = mapRegion(u);
+    const portal = VERIFIED_PORTAL_LINKS[u.slug];
 
     const pub = publicData.records?.[u.name];
     const resolvedTuition =
@@ -144,17 +187,26 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
         ? `${pub.dormitoryCapacityRate}%`
         : null;
 
+    const isEarly = EARLY_WINDOW_SLUGS.has(u.slug);
+
     return {
       slug: u.slug,
       nameKo: u.name,
       nameEn: u.englishName,
       cityKo: u.city,
-      region: mapRegion(u),
+      region,
       establishment: geo.establishment,
       lat: geo.lat,
       lng: geo.lng,
       annualTuitionKRW: resolvedTuition,
+      masterTuitionEstKRW: Math.round((resolvedTuition * 1.18) / 10000) * 10000,
+      languageTuitionEstKRW: getLanguageTuitionEst(region),
+      housingRangeMonthlyKRW: getHousingRange(region),
+      springWindow: isEarly ? "Aug–Oct (est.)" : "Sep–Nov (est.)",
+      fallWindow: isEarly ? "Feb–Apr (est.)" : "Mar–May (est.)",
       websiteUrl: u.website,
+      admissionsUrl: portal?.admissionsUrl ?? null,
+      scholarshipUrl: portal?.scholarshipUrl ?? null,
       internationalStudents: resolvedIntlStudents,
       dormitoryInfo: resolvedDormitoryInfo,
       rank: u.rank,

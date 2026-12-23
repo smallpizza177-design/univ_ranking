@@ -13,14 +13,14 @@ export const metadata: Metadata = {
     template: "%s",
   },
   description:
-    "50 Korean universities — tuition, location, cost estimate, and official links.",
+    "50 Korean universities — tuition estimates, cost calculator, intake windows, and official links.",
   openGraph: {
     type: "website",
     url: siteUrl,
     siteName: "Studying in Korea",
     title: "Studying in Korea — 50 Universities",
     description:
-      "50 Korean universities — tuition, location, cost estimate, and official links.",
+      "50 Korean universities — tuition estimates, cost calculator, intake windows, and official links.",
   },
   verification: {
     google: "3jE5jwQEqqzQGsrusQXHGYL60blR6IKqaQChRGixWfE",
@@ -33,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ko">
+    <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
         <SiteHeader />
         <main className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8 sm:px-8">

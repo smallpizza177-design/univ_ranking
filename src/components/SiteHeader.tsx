@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { STUDY_DICTIONARIES, type StudyLang } from "@/data/study-korea-i18n";
 
 const LANG_LINKS: Array<{ code: StudyLang; label: string; href: string }> = [
-  { code: "ko", label: "KO", href: "/ko" },
   { code: "en", label: "EN", href: "/en" },
   { code: "vi", label: "VI", href: "/vi" },
   { code: "zh", label: "ZH", href: "/zh" },
@@ -14,16 +13,14 @@ const LANG_LINKS: Array<{ code: StudyLang; label: string; href: string }> = [
 export function SiteHeader() {
   const pathname = usePathname();
 
-  const activeLang: StudyLang = pathname.startsWith("/en")
-    ? "en"
-    : pathname.startsWith("/vi")
+  const activeLang: StudyLang = pathname.startsWith("/vi")
     ? "vi"
     : pathname.startsWith("/zh")
     ? "zh"
-    : "ko";
+    : "en";
 
   const dict = STUDY_DICTIONARIES[activeLang];
-  const basePath = activeLang === "ko" ? "/" : `/${activeLang}`;
+  const basePath = `/${activeLang}`;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#DFDAD0] bg-[#F6F3EC]">
@@ -32,7 +29,7 @@ export function SiteHeader() {
           href={basePath}
           className="shrink-0 text-sm font-semibold tracking-tight text-[#181816]"
         >
-          Studying in Korea
+          {dict.siteTitle}
         </Link>
 
         <nav
@@ -60,7 +57,7 @@ export function SiteHeader() {
               <span key={item.code} className="flex items-center gap-3">
                 {idx > 0 && (
                   <span className="text-[#CFC9BC]" aria-hidden="true">
-                    /
+                    |
                   </span>
                 )}
                 <Link

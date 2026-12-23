@@ -30,9 +30,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: dict.metaTitle,
     description: dict.metaDescription,
     alternates: {
-      canonical: lang === "ko" ? `${siteUrl}/` : `${siteUrl}/${lang}`,
+      canonical: lang === "en" ? `${siteUrl}/en` : `${siteUrl}/${lang}`,
       languages: {
-        ko: `${siteUrl}/ko`,
         en: `${siteUrl}/en`,
         vi: `${siteUrl}/vi`,
         "zh-CN": `${siteUrl}/zh`,
@@ -42,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       title: dict.metaTitle,
       description: dict.metaDescription,
       url: `${siteUrl}/${lang}`,
-      siteName: "Studying in Korea",
+      siteName: dict.siteTitle,
       type: "website",
     },
   };

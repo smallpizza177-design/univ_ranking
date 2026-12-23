@@ -11,6 +11,7 @@ import {
   STUDY_DICTIONARIES,
   type CurrencyCode,
   type EstablishmentType,
+  type ProgramType,
   type StudyLang,
   type StudyRegion,
 } from "@/data/study-korea-i18n";
@@ -22,12 +23,18 @@ interface StudyKoreaEditorialProps {
 
 type PresetId = "dorm" | "seoul" | "regional" | null;
 
-// 참고용 생활비 프리셋 (공식 통계 아님)
+// Reference living presets (Est., not official statistics)
 const LIVING_PRESETS = [
   { id: "dorm" as const, housing: 350000, living: 500000 },
   { id: "seoul" as const, housing: 750000, living: 650000 },
   { id: "regional" as const, housing: 450000, living: 500000 },
 ];
+
+const PROGRAM_YEARS: Record<ProgramType, number> = {
+  bachelor: 4,
+  master: 2,
+  language: 1,
+};
 
 const { width: MAP_W, height: MAP_H, lngMin, lngMax, latMin, latMax } =
   koreaMapData.projection;
@@ -61,9 +68,6 @@ function getRegionViewBox(region: StudyRegion | "all"): string {
 const CAPITAL_CODES = new Set(["11", "23", "31"]);
 
 function formatMoney(krw: number, currency: CurrencyCode): string {
-  if (currency === "KRW") {
-    return `₩${Math.round(krw).toLocaleString("en-US")}`;
-  }
   const rate = fxRates.rates[currency];
   const converted = krw * rate;
   if (currency === "VND") {
@@ -76,10 +80,18 @@ function formatMoney(krw: number, currency: CurrencyCode): string {
 }
 
 function formatCurrencyWithCode(krw: number, currency: CurrencyCode): string {
-  if (currency === "KRW") return `₩${Math.round(krw).toLocaleString("en-US")} KRW`;
   if (currency === "USD") return `${formatMoney(krw, "USD")} USD`;
   if (currency === "CNY") return `${formatMoney(krw, "CNY")} CNY`;
   return formatMoney(krw, "VND");
+}
+
+function getProgramTuition(
+  uni: InternationalUniversityRecord,
+  program: ProgramType
+): number {
+  if (program === "master") return uni.masterTuitionEstKRW;
+  if (program === "language") return uni.languageTuitionEstKRW;
+  return uni.annualTuitionKRW;
 }
 
 export function StudyKoreaEditorial({
@@ -97,6 +109,7 @@ export function StudyKoreaEditorial({
   );
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
+  const [program, setProgram] = useState<ProgramType>("bachelor");
   const [annualTuition, setAnnualTuition] = useState<number>(
     universities[0]?.annualTuitionKRW ?? 6010000
   );
@@ -136,7 +149,15 @@ export function StudyKoreaEditorial({
 
   const handleSelectUniversity = (u: InternationalUniversityRecord) => {
     setSelectedSlug(u.slug);
-    setAnnualTuition(u.annualTuitionKRW);
+    setAnnualTuition(getProgramTuition(u, program));
+  };
+
+  const handleSelectProgram = (nextProgram: ProgramType) => {
+    setProgram(nextProgram);
+    const current = universities.find((u) => u.slug === selectedSlug);
+    if (current) {
+      setAnnualTuition(getProgramTuition(current, nextProgram));
+    }
   };
 
   const applyPreset = (id: Exclude<PresetId, null>) => {
@@ -147,13 +168,19 @@ export function StudyKoreaEditorial({
     setMonthlyLiving(found.living);
   };
 
+  const years = PROGRAM_YEARS[program];
   const safeTuition = Math.max(0, annualTuition);
   const safeHousing = Math.max(0, monthlyHousing);
   const safeLiving = Math.max(0, monthlyLiving);
-  const totalKRW = safeTuition + (safeHousing + safeLiving) * months;
-  const pctTuition = totalKRW > 0 ? Math.round((safeTuition / totalKRW) * 100) : 0;
+  const annualTotalKRW = safeTuition + (safeHousing + safeLiving) * months;
+  const fullProgramTotalKRW = annualTotalKRW * years;
+
+  const pctTuition =
+    annualTotalKRW > 0 ? Math.round((safeTuition / annualTotalKRW) * 100) : 0;
   const pctHousing =
-    totalKRW > 0 ? Math.round(((safeHousing * months) / totalKRW) * 100) : 0;
+    annualTotalKRW > 0
+      ? Math.round(((safeHousing * months) / annualTotalKRW) * 100)
+      : 0;
   const pctLiving = Math.max(0, 100 - pctTuition - pctHousing);
 
   const regionText = (r: StudyRegion) =>
@@ -166,11 +193,8 @@ export function StudyKoreaEditorial({
   const typeText = (t: EstablishmentType) =>
     t === "public" ? dict.filters.public : dict.filters.private;
 
-  const displayName = (u: InternationalUniversityRecord) =>
-    lang === "ko" ? u.nameKo : u.nameEn;
-
-  const secondaryName = (u: InternationalUniversityRecord) =>
-    lang === "ko" ? u.nameEn : u.nameKo;
+  const formatHousingRange = (range: [number, number]) =>
+    `${formatMoney(range[0], dict.currency)}–${formatMoney(range[1], dict.currency)}`;
 
   const mainViewBox = getRegionViewBox(regionFilter);
   const showInset = regionFilter === "all" || regionFilter === "regional";
@@ -225,7 +249,7 @@ export function StudyKoreaEditorial({
 
   return (
     <div className="space-y-20 sm:space-y-24">
-      {/* 1. Hero — 좌측 정렬, 단정하고 여백 있는 출판물 스타일 */}
+      {/* 1. Hero — left-aligned editorial header */}
       <section className="space-y-8 pt-6 sm:pt-10">
         <div className="space-y-3">
           <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#181816] sm:text-6xl">
@@ -236,7 +260,7 @@ export function StudyKoreaEditorial({
           </p>
         </div>
 
-        {/* 밑줄형 텍스트 필터 */}
+        {/* Underline text filters */}
         <div className="flex flex-col gap-4 border-b border-[#DFDAD0] pb-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <div className="flex items-center gap-4">
@@ -299,10 +323,9 @@ export function StudyKoreaEditorial({
         </div>
       </section>
 
-      {/* 2. Explore — 실제 시/도 경계 지도 + 선택 대학 요약 */}
+      {/* 2. Explore — Real KOSTAT province map + focused university */}
       <section id="explore" className="scroll-mt-20">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.35fr_1fr] lg:items-start lg:gap-14">
-          {/* 좌측: 큰 지도 영역 (박스 없이 여백 + hairline) */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DFDAD0] pb-3">
               <h2 className="text-lg font-semibold tracking-tight text-[#181816]">
@@ -407,15 +430,12 @@ export function StudyKoreaEditorial({
                     ))}
                     {metroUniversities.map((u) => renderMarker(u, 2.4, 5.5))}
                   </svg>
-                  <p className="mt-2 text-[10px] text-[#7D7E78]">
-                    KOSTAT 2018
-                  </p>
+                  <p className="mt-2 text-[10px] text-[#7D7E78]">KOSTAT 2018</p>
                 </div>
               )}
             </div>
           </div>
 
-          {/* 우측: 군더더기 없는 선택 대학 포커스 */}
           <div className="lg:pt-11">
             {focusUni ? (
               <div className="space-y-6 border-t border-[#181816] pt-6">
@@ -437,17 +457,18 @@ export function StudyKoreaEditorial({
 
                 <div>
                   <h3 className="text-3xl font-bold tracking-tight text-[#181816]">
-                    {displayName(focusUni)}
+                    {focusUni.nameEn}
                   </h3>
                   <p className="mt-1 text-sm text-[#5C5D57]">
-                    {secondaryName(focusUni)}
+                    {focusUni.nameKo}
                   </p>
                 </div>
 
                 <dl className="divide-y divide-[#DFDAD0] border-y border-[#DFDAD0]">
                   <div className="flex items-baseline justify-between py-4">
                     <dt className="text-xs text-[#5C5D57]">
-                      {dict.map.avgTuition}
+                      {dict.map.avgTuition}{" "}
+                      <span className="text-[#7D7E78]">({dict.cost.estTag})</span>
                     </dt>
                     <dd className="text-right">
                       <span className="block text-2xl font-bold text-[#181816] tabular-nums">
@@ -456,45 +477,65 @@ export function StudyKoreaEditorial({
                           {dict.map.perYear}
                         </span>
                       </span>
-                      {dict.currency !== "KRW" && (
-                        <span className="block text-xs text-[#5C5D57] tabular-nums">
-                          ₩{focusUni.annualTuitionKRW.toLocaleString("en-US")} KRW
-                        </span>
-                      )}
+                      <span className="block text-xs text-[#5C5D57] tabular-nums">
+                        ₩{focusUni.annualTuitionKRW.toLocaleString("en-US")} KRW
+                      </span>
                     </dd>
                   </div>
 
                   <div className="flex items-baseline justify-between py-3.5 text-sm">
                     <dt className="text-xs text-[#5C5D57]">
-                      {dict.directory.colIntl}
+                      {dict.map.estHousingRange}
                     </dt>
                     <dd className="font-medium text-[#181816] tabular-nums">
-                      {focusUni.internationalStudents !== null
-                        ? focusUni.internationalStudents.toLocaleString("en-US")
-                        : "-"}
+                      {formatHousingRange(focusUni.housingRangeMonthlyKRW)}{" "}
+                      <span className="text-xs font-normal text-[#5C5D57]">
+                        {dict.map.perMonth}
+                      </span>
                     </dd>
                   </div>
 
                   <div className="flex items-baseline justify-between py-3.5 text-sm">
                     <dt className="text-xs text-[#5C5D57]">
-                      {dict.directory.colDorm}
+                      {dict.apply.colSpring}
                     </dt>
-                    <dd className="font-medium text-[#181816]">
-                      {focusUni.dormitoryInfo ?? "-"}
+                    <dd className="text-xs font-medium text-[#181816]">
+                      {focusUni.springWindow}
                     </dd>
                   </div>
                 </dl>
 
-                <div className="flex items-center justify-between pt-1">
-                  <a
-                    href={focusUni.websiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 border-b border-[#1F3A5F] pb-0.5 text-sm font-semibold text-[#1F3A5F] transition-opacity hover:opacity-75"
-                  >
-                    {dict.map.officialWebsite}
-                    <span aria-hidden="true">↗</span>
-                  </a>
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                  <div className="flex flex-wrap items-center gap-5">
+                    <a
+                      href={focusUni.websiteUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 border-b border-[#1F3A5F] pb-0.5 text-sm font-semibold text-[#1F3A5F] hover:opacity-75"
+                    >
+                      {dict.map.officialWebsite} ↗
+                    </a>
+                    {focusUni.admissionsUrl && (
+                      <a
+                        href={focusUni.admissionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 border-b border-[#477269] pb-0.5 text-sm font-medium text-[#477269] hover:opacity-75"
+                      >
+                        {dict.map.admissionsLink} ↗
+                      </a>
+                    )}
+                    {focusUni.scholarshipUrl && (
+                      <a
+                        href={focusUni.scholarshipUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 border-b border-[#5C5D57] pb-0.5 text-sm font-medium text-[#5C5D57] hover:text-[#181816]"
+                      >
+                        {dict.map.scholarshipLink} ↗
+                      </a>
+                    )}
+                  </div>
                   <a
                     href="#cost"
                     className="text-xs text-[#5C5D57] underline-offset-4 hover:text-[#181816] hover:underline"
@@ -512,34 +553,47 @@ export function StudyKoreaEditorial({
         </div>
       </section>
 
-      {/* 3. Cost — 학비 & 생활비 시뮬레이터 */}
+      {/* 3. Cost — Program + Annual Stay + Transparent Basis */}
       <section id="cost" className="scroll-mt-20 border-t border-[#DFDAD0] pt-14">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_1.15fr] lg:gap-16">
-          {/* 좌측: 큰 총액 숫자 + 산식 1줄 + 환율 기준일 */}
+          {/* Left: Annual Total & Full Program Total */}
           <div className="space-y-6">
             <h2 className="text-lg font-semibold tracking-tight text-[#181816]">
               {dict.cost.heading}
             </h2>
 
-            <div className="space-y-1.5">
-              <p className="text-xs text-[#5C5D57]">
-                {dict.cost.annualTotal} ({months === 10 ? dict.cost.months10 : dict.cost.months12})
-              </p>
-              <p className="text-4xl font-bold tracking-tight text-[#181816] tabular-nums sm:text-5xl">
-                {formatCurrencyWithCode(totalKRW, dict.currency)}
-              </p>
-              {dict.currency !== "KRW" && (
-                <p className="text-base font-medium text-[#1F3A5F] tabular-nums">
-                  ₩{Math.round(totalKRW).toLocaleString("en-US")} KRW
+            <div className="space-y-4">
+              <div>
+                <p className="text-xs text-[#5C5D57]">
+                  {dict.cost.annualTotal} ({months} mo/yr · {dict.cost.estTag})
                 </p>
-              )}
+                <p className="mt-1 text-4xl font-bold tracking-tight text-[#181816] tabular-nums sm:text-5xl">
+                  {formatCurrencyWithCode(annualTotalKRW, dict.currency)}
+                </p>
+                <p className="mt-0.5 text-sm font-medium text-[#5C5D57] tabular-nums">
+                  ₩{Math.round(annualTotalKRW).toLocaleString("en-US")} KRW
+                </p>
+              </div>
+
+              <div className="border-t border-[#DFDAD0] pt-4">
+                <p className="text-xs text-[#5C5D57]">
+                  {dict.cost.fullProgramTotal} ({years} {dict.cost.yearsSuffix} ·{" "}
+                  {dict.cost.estTag})
+                </p>
+                <p className="mt-1 text-2xl font-bold tracking-tight text-[#1F3A5F] tabular-nums sm:text-3xl">
+                  {formatCurrencyWithCode(fullProgramTotalKRW, dict.currency)}
+                </p>
+                <p className="mt-0.5 text-xs text-[#5C5D57] tabular-nums">
+                  ₩{Math.round(fullProgramTotalKRW).toLocaleString("en-US")} KRW
+                </p>
+              </div>
             </div>
 
             <p className="border-l-2 border-[#DFDAD0] pl-3 text-xs text-[#5C5D57] tabular-nums">
               {dict.cost.formula}
             </p>
 
-            {/* 얇은 비율 선 */}
+            {/* Thin ratio line */}
             <div className="space-y-2">
               <div className="flex h-1.5 w-full overflow-hidden bg-[#E7E2D7]">
                 <div className="bg-[#1F3A5F]" style={{ width: `${pctTuition}%` }} />
@@ -562,69 +616,100 @@ export function StudyKoreaEditorial({
               </div>
             </div>
 
-            <p className="text-[11px] text-[#7D7E78] tabular-nums">
-              {dict.cost.updatedPrefix}: {fxRates.updatedAt}
-            </p>
+            <div className="space-y-1.5 text-[11px] leading-relaxed text-[#5C5D57]">
+              <p>{dict.cost.presetBasis}</p>
+              <p className="text-[#7D7E78] tabular-nums">
+                {dict.cost.updatedPrefix}: {fxRates.updatedAt}
+              </p>
+            </div>
           </div>
 
-          {/* 우측: 밑줄형 입력 컨트롤 */}
+          {/* Right: Underline controls */}
           <div className="space-y-7">
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-[1.4fr_1fr]">
-              <label className="block space-y-2">
-                <span className="text-xs text-[#5C5D57]">
-                  {dict.cost.university}
-                </span>
-                <select
-                  value={selectedSlug}
-                  onChange={(e) => {
-                    const found = universities.find(
-                      (u) => u.slug === e.target.value
-                    );
-                    if (found) handleSelectUniversity(found);
-                  }}
-                  className="w-full border-b border-[#CFC9BC] bg-transparent py-2 text-sm font-medium text-[#181816] outline-none focus:border-[#1F3A5F]"
-                >
-                  {universities.map((u) => (
-                    <option key={u.slug} value={u.slug}>
-                      {displayName(u)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <div className="space-y-2">
-                <span className="block text-xs text-[#5C5D57]">
-                  {dict.cost.stayDuration}
-                </span>
-                <div className="flex items-center gap-5 border-b border-[#CFC9BC] py-2 text-sm">
-                  {([10, 12] as const).map((m) => (
+            {/* Program selector */}
+            <div className="space-y-2">
+              <span className="block text-xs text-[#5C5D57]">
+                {dict.cost.programLabel}
+              </span>
+              <div className="flex flex-wrap items-center gap-6 border-b border-[#CFC9BC] pb-2 text-sm">
+                {(
+                  [
+                    { id: "bachelor", label: dict.cost.programBachelor },
+                    { id: "master", label: dict.cost.programMaster },
+                    { id: "language", label: dict.cost.programLanguage },
+                  ] as const
+                ).map((item) => {
+                  const active = program === item.id;
+                  return (
                     <button
-                      key={m}
+                      key={item.id}
                       type="button"
-                      onClick={() => setMonths(m)}
-                      className={`transition-colors ${
-                        months === m
-                          ? "font-semibold text-[#1F3A5F] underline underline-offset-8"
+                      onClick={() => handleSelectProgram(item.id)}
+                      className={`pb-0.5 transition-colors ${
+                        active
+                          ? "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
                           : "text-[#5C5D57] hover:text-[#181816]"
                       }`}
                     >
-                      {m === 10 ? dict.cost.months10 : dict.cost.months12}
+                      {item.label}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </div>
 
+            {/* University selector */}
+            <label className="block space-y-2">
+              <span className="text-xs text-[#5C5D57]">
+                {dict.cost.university}
+              </span>
+              <select
+                value={selectedSlug}
+                onChange={(e) => {
+                  const found = universities.find(
+                    (u) => u.slug === e.target.value
+                  );
+                  if (found) handleSelectUniversity(found);
+                }}
+                className="w-full border-b border-[#CFC9BC] bg-transparent py-2 text-sm font-medium text-[#181816] outline-none focus:border-[#1F3A5F]"
+              >
+                {universities.map((u) => (
+                  <option key={u.slug} value={u.slug}>
+                    {u.nameEn}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Annual stay duration */}
             <div className="space-y-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-xs text-[#5C5D57]">
-                  {dict.cost.presets}
-                </span>
-                <span className="text-[11px] text-[#7D7E78]">
-                  {dict.cost.presetNote}
-                </span>
+              <span className="block text-xs text-[#5C5D57]">
+                {dict.cost.stayDuration}
+              </span>
+              <div className="flex flex-wrap items-center gap-6 border-b border-[#CFC9BC] pb-2 text-sm">
+                {([10, 12] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMonths(m)}
+                    className={`pb-0.5 transition-colors ${
+                      months === m
+                        ? "border-b-2 border-[#477269] font-semibold text-[#181816]"
+                        : "text-[#5C5D57] hover:text-[#181816]"
+                    }`}
+                  >
+                    {m === 10 ? dict.cost.months10 : dict.cost.months12}
+                  </button>
+                ))}
               </div>
-              <div className="flex flex-wrap items-center gap-5 text-sm">
+            </div>
+
+            {/* Living presets */}
+            <div className="space-y-2">
+              <span className="block text-xs text-[#5C5D57]">
+                {dict.cost.presets}
+              </span>
+              <div className="flex flex-wrap items-center gap-6 text-sm">
                 {LIVING_PRESETS.map((p) => {
                   const label =
                     p.id === "dorm"
@@ -651,6 +736,7 @@ export function StudyKoreaEditorial({
               </div>
             </div>
 
+            {/* Editable numeric inputs */}
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
               <label className="block space-y-1.5">
                 <span className="text-xs text-[#5C5D57]">
@@ -704,7 +790,7 @@ export function StudyKoreaEditorial({
         </div>
       </section>
 
-      {/* 4. Friendly — 편집형 hairline 리스트 (박스·서열 배제) */}
+      {/* 4. University Reference — Hairline Editorial List with Est. Ranges */}
       <section id="directory" className="scroll-mt-20 border-t border-[#DFDAD0] pt-14">
         <div className="mb-6 flex items-baseline justify-between">
           <h2 className="text-lg font-semibold tracking-tight text-[#181816]">
@@ -716,14 +802,14 @@ export function StudyKoreaEditorial({
         </div>
 
         <div className="overflow-x-auto">
-          <div className="min-w-[680px]">
-            <div className="grid grid-cols-[2.2fr_0.9fr_0.8fr_1.1fr_0.9fr_0.8fr_0.9fr] gap-3 border-b border-[#181816] pb-3 text-[11px] font-medium text-[#5C5D57]">
+          <div className="min-w-[740px]">
+            <div className="grid grid-cols-[2.1fr_0.85fr_0.75fr_1fr_1fr_1.3fr_0.8fr] gap-3 border-b border-[#181816] pb-3 text-[11px] font-medium text-[#5C5D57]">
               <span>{dict.directory.colUniversity}</span>
               <span>{dict.directory.colRegion}</span>
               <span>{dict.directory.colType}</span>
-              <span className="text-right">{dict.directory.colTuition}</span>
-              <span className="text-right">{dict.directory.colIntl}</span>
-              <span className="text-right">{dict.directory.colDorm}</span>
+              <span className="text-right">{dict.directory.colBachelorTuition}</span>
+              <span className="text-right">{dict.directory.colMasterTuition}</span>
+              <span className="text-right">{dict.directory.colHousingRange}</span>
               <span className="text-right">{dict.directory.colLink}</span>
             </div>
 
@@ -737,16 +823,16 @@ export function StudyKoreaEditorial({
                     <li
                       key={u.slug}
                       onClick={() => handleSelectUniversity(u)}
-                      className={`grid cursor-pointer grid-cols-[2.2fr_0.9fr_0.8fr_1.1fr_0.9fr_0.8fr_0.9fr] items-center gap-3 py-3.5 text-sm transition-colors hover:bg-[#EFEBE2]/60 ${
+                      className={`grid cursor-pointer grid-cols-[2.1fr_0.85fr_0.75fr_1fr_1fr_1.3fr_0.8fr] items-center gap-3 py-3.5 text-sm transition-colors hover:bg-[#EFEBE2]/60 ${
                         active ? "bg-[#EFEBE2]/80" : ""
                       }`}
                     >
                       <div className="min-w-0">
                         <span className="block truncate font-semibold text-[#181816]">
-                          {displayName(u)}
+                          {u.nameEn}
                         </span>
                         <span className="block truncate text-[11px] text-[#5C5D57]">
-                          {secondaryName(u)}
+                          {u.nameKo}
                         </span>
                       </div>
 
@@ -769,13 +855,11 @@ export function StudyKoreaEditorial({
                       </span>
 
                       <span className="text-right text-xs text-[#5C5D57] tabular-nums">
-                        {u.internationalStudents !== null
-                          ? u.internationalStudents.toLocaleString("en-US")
-                          : "-"}
+                        {formatMoney(u.masterTuitionEstKRW, dict.currency)}
                       </span>
 
-                      <span className="text-right text-xs text-[#5C5D57]">
-                        {u.dormitoryInfo ?? "-"}
+                      <span className="text-right text-xs text-[#5C5D57] tabular-nums">
+                        {formatHousingRange(u.housingRangeMonthlyKRW)}
                       </span>
 
                       <div className="text-right">
@@ -786,8 +870,7 @@ export function StudyKoreaEditorial({
                           onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-0.5 text-xs font-medium text-[#1F3A5F] underline-offset-4 hover:underline"
                         >
-                          {dict.directory.officialLink}
-                          <span aria-hidden="true">↗</span>
+                          {dict.directory.officialLink} ↗
                         </a>
                       </div>
                     </li>
@@ -799,7 +882,7 @@ export function StudyKoreaEditorial({
         </div>
       </section>
 
-      {/* 5. Apply & Aid — 단순 타임라인 선 + 공식 포털/GKS 직링크 */}
+      {/* 5. Apply & Aid — 4-step Timeline + Scholarship Links + Application Timetable */}
       <section id="apply" className="scroll-mt-20 border-t border-[#DFDAD0] pt-14">
         <h2 className="mb-10 text-lg font-semibold tracking-tight text-[#181816]">
           {dict.apply.heading}
@@ -824,6 +907,7 @@ export function StudyKoreaEditorial({
           ))}
         </ol>
 
+        {/* Common Scholarship & Official Portal Direct Links */}
         <div className="mt-12 grid grid-cols-1 gap-8 border-t border-[#DFDAD0] pt-8 sm:grid-cols-2">
           <div className="space-y-2">
             <h3 className="text-sm font-semibold text-[#181816]">
@@ -856,7 +940,109 @@ export function StudyKoreaEditorial({
           </div>
         </div>
 
-        <p className="mt-10 text-[11px] text-[#7D7E78]">
+        {/* University Application Window Timetable (synced with filters) */}
+        <div className="mt-14 space-y-4">
+          <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+            <h3 className="text-base font-semibold tracking-tight text-[#181816]">
+              {dict.apply.timetableHeading}
+            </h3>
+            <span className="text-xs text-[#5C5D57] tabular-nums">
+              {filtered.length} {dict.filters.countSuffix}
+            </span>
+          </div>
+          <p className="text-xs text-[#5C5D57]">{dict.apply.timetableNote}</p>
+
+          <div className="overflow-x-auto pt-2">
+            <div className="min-w-[780px]">
+              <div className="grid grid-cols-[2fr_0.85fr_1.1fr_1.1fr_1.1fr_0.85fr] gap-3 border-b border-[#181816] pb-3 text-[11px] font-medium text-[#5C5D57]">
+                <span>{dict.apply.colUniversity}</span>
+                <span>{dict.apply.colRegion}</span>
+                <span>{dict.apply.colSpring}</span>
+                <span>{dict.apply.colFall}</span>
+                <span>{dict.apply.colAdmissionsAid}</span>
+                <span className="text-right">{dict.apply.colOfficialSite}</span>
+              </div>
+
+              {filtered.length === 0 ? (
+                <p className="py-10 text-sm text-[#5C5D57]">
+                  {dict.directory.empty}
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#DFDAD0]">
+                  {filtered.map((u) => (
+                    <li
+                      key={u.slug}
+                      className="grid grid-cols-[2fr_0.85fr_1.1fr_1.1fr_1.1fr_0.85fr] items-center gap-3 py-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="block truncate font-semibold text-[#181816]">
+                          {u.nameEn}
+                        </span>
+                        <span className="block truncate text-[11px] text-[#5C5D57]">
+                          {u.nameKo}
+                        </span>
+                      </div>
+
+                      <span className="text-[#5C5D57]">
+                        {regionText(u.region)}
+                      </span>
+
+                      <span className="text-[#181816] tabular-nums">
+                        {u.springWindow}
+                      </span>
+
+                      <span className="text-[#181816] tabular-nums">
+                        {u.fallWindow}
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        {u.admissionsUrl ? (
+                          <a
+                            href={u.admissionsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[#477269] underline-offset-4 hover:underline"
+                          >
+                            {dict.apply.admissionsLabel} ↗
+                          </a>
+                        ) : (
+                          !u.scholarshipUrl && (
+                            <span className="text-[#8E8C84]">
+                              {dict.apply.officialOnly}
+                            </span>
+                          )
+                        )}
+                        {u.scholarshipUrl && (
+                          <a
+                            href={u.scholarshipUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-[#5C5D57] underline-offset-4 hover:text-[#181816] hover:underline"
+                          >
+                            {dict.apply.scholarshipLabel} ↗
+                          </a>
+                        )}
+                      </div>
+
+                      <div className="text-right">
+                        <a
+                          href={u.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-[#1F3A5F] underline-offset-4 hover:underline"
+                        >
+                          {dict.directory.officialLink} ↗
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-12 text-[11px] text-[#7D7E78]">
           {PUBLIC_DATA_SOURCE.agency} · {PUBLIC_DATA_SOURCE.license} ·{" "}
           <a
             href={PUBLIC_DATA_SOURCE.url}
