@@ -3,11 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, MapPin, Calendar, Users } from "lucide-react";
 import {
-  GRADE_BADGE_CLASSES,
-  GRADE_COLORS,
-  GRADE_DESCRIPTIONS,
-  GRADE_LABELS,
   METRIC_LIST,
+  TIER_BADGE_CLASSES,
+  TIER_COLORS,
+  TIER_LABELS,
   type MetricKey,
 } from "@/lib/types";
 import {
@@ -49,8 +48,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "대학을 찾을 수 없습니다" };
   }
   return {
-    title: `${uni.name} (${GRADE_LABELS[uni.grade]}) 인풋·아웃풋 분석`,
-    description: `${uni.name}의 그룹군(${GRADE_LABELS[uni.grade]}), 종합 순위(#${uni.rank}), 인풋(${uni.inputScore}점) 및 아웃풋(${uni.outputScore}점) 지표를 확인하세요.`,
+    title: `${uni.name} (${TIER_LABELS[uni.tier]})`,
+    description: `${uni.name} ${TIER_LABELS[uni.tier]} · 순위 #${uni.rank} · 인풋 ${uni.inputScore} / 아웃풋 ${uni.outputScore}`,
   };
 }
 
@@ -96,26 +95,26 @@ export default async function UniversityDetailPage({ params }: PageProps) {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          인풋–아웃풋 분포도로 돌아가기
+          목록으로
         </Link>
       </div>
 
-      {/* 대학 헤더 카드 (국립/사립 제거, 그룹군만 표시) */}
+      {/* 대학 헤더 카드 */}
       <section className="panel p-6 sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-start">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white tabular-nums">
-                종합 #{uni.rank}
+                #{uni.rank}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${GRADE_BADGE_CLASSES[uni.grade]}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TIER_BADGE_CLASSES[uni.tier]}`}
               >
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: GRADE_COLORS[uni.grade] }}
+                  style={{ backgroundColor: TIER_COLORS[uni.tier] }}
                 />
-                {GRADE_LABELS[uni.grade]} · {GRADE_DESCRIPTIONS[uni.grade]}
+                {TIER_LABELS[uni.tier]}
               </span>
             </div>
 
@@ -128,10 +127,6 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               </p>
             </div>
 
-            <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
-              {uni.summary}
-            </p>
-
             <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-slate-400" />
@@ -143,7 +138,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
               </span>
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Users className="h-3.5 w-3.5 text-slate-400" />
-                재학생 약 {uni.students.toLocaleString("ko-KR")}명
+                약 {uni.students.toLocaleString("ko-KR")}명
               </span>
               <a
                 href={uni.website}
@@ -151,7 +146,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
               >
-                공식 홈페이지
+                홈페이지
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -176,7 +171,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-center">
               <span className="block text-[11px] font-medium text-slate-500">
-                Out-In
+                차이
               </span>
               <span
                 className={`mt-0.5 block text-2xl font-bold tabular-nums ${
@@ -198,10 +193,10 @@ export default async function UniversityDetailPage({ params }: PageProps) {
         diffData={diffData}
       />
 
-      {/* 참고 지표 카드 */}
+      {/* 세부 지표 */}
       <section aria-labelledby="metrics-heading" className="space-y-3">
         <h2 id="metrics-heading" className="text-lg font-bold text-slate-900">
-          세부 지표 참고
+          세부 지표
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-4">
           {METRIC_LIST.map((m) => {

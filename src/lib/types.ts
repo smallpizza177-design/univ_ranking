@@ -1,4 +1,4 @@
-export type UniversityGrade = "S" | "A" | "B" | "C";
+export type PercentileTier = "top10" | "top25" | "top50" | "top100";
 
 export type RegionGroup =
   | "서울"
@@ -7,14 +7,14 @@ export type RegionGroup =
   | "부산/경남"
   | "대구/경북"
   | "광주/전라"
-  | "강원";
+  | "강원"
+  | "제주";
 
 export interface University {
   slug: string;
   name: string;
   shortName: string;
   englishName: string;
-  grade: UniversityGrade;
   region: RegionGroup;
   city: string;
   founded: number;
@@ -23,10 +23,10 @@ export interface University {
   summary: string;
   tags: string[];
   // 핵심 인풋 vs 아웃풋 점수 (참고용 정적 샘플 데이터)
-  inputScore: number; // 인풋 지수 (입시·교육 여건 등 투입 역량, 0~100)
-  outputScore: number; // 아웃풋 지수 (취업·연구·글로벌 성과 등 산출 역량, 0~100)
+  inputScore: number; // 인풋 지수 (0~100)
+  outputScore: number; // 아웃풋 지수 (0~100)
   // 보조 지표 (상세 페이지 참고용)
-  overallScore: number; // 종합 점수 (인풋·아웃풋 평균 기반, 0~100)
+  overallScore: number; // 종합 점수 (0~100)
   employmentRate: number; // 취업률 (%)
   tuition: number; // 연 평균 등록금 (만원)
   educationCostPerStudent: number; // 재학생 1인당 교육비 (만원)
@@ -35,7 +35,8 @@ export interface University {
   globalIndex: number; // 국제화 지수 (0~100)
   competitionRate: number; // 신입생 경쟁률 (:1)
   scholarshipRatio: number; // 장학금 수혜율 (등록금 대비 %)
-  rank: number; // overallScore 기준 순위 (계산됨)
+  rank: number; // overallScore 기준 순위 (1~50)
+  tier: PercentileTier; // 상위 % 그룹 (rank 기준 자동 계산)
 }
 
 export type MetricKey =
@@ -77,7 +78,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "인풋",
     unit: "점",
     higherIsBetter: true,
-    description: "교육비 투자, 교원 확보, 선발 경쟁력 등 투입 지표",
+    description: "투입 역량 지수",
     format: (v) => `${v.toFixed(1)}점`,
   },
   {
@@ -86,7 +87,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "아웃풋",
     unit: "점",
     higherIsBetter: true,
-    description: "취업률, 연구실적, 국제화 성과 등 산출 지표",
+    description: "산출 성과 지수",
     format: (v) => `${v.toFixed(1)}점`,
   },
   {
@@ -104,7 +105,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "등록금",
     unit: "만원",
     higherIsBetter: false,
-    description: "학부 연간 평균 등록금 (낮을수록 경제적)",
+    description: "학부 연간 평균 등록금",
     format: (v) => `${v.toLocaleString("ko-KR")}만원`,
   },
   {
@@ -113,7 +114,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "교육비",
     unit: "만원",
     higherIsBetter: true,
-    description: "재학생 1인당 연간 투자되는 교육비",
+    description: "재학생 1인당 연간 교육비",
     format: (v) => `${v.toLocaleString("ko-KR")}만원`,
   },
   {
@@ -131,7 +132,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "연구",
     unit: "점",
     higherIsBetter: true,
-    description: "논문, 피인용, 산학협력 성과 기반 지수",
+    description: "연구 성과 기반 지수",
     format: (v) => `${v.toFixed(1)}점`,
   },
   {
@@ -140,7 +141,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "국제화",
     unit: "점",
     higherIsBetter: true,
-    description: "외국인 학생·교원 및 국제 공동연구 지수",
+    description: "국제 교류·공동연구 지수",
     format: (v) => `${v.toFixed(1)}점`,
   },
   {
@@ -158,7 +159,7 @@ export const METRIC_LIST: MetricMeta[] = [
     shortLabel: "장학금",
     unit: "%",
     higherIsBetter: true,
-    description: "등록금 수입 대비 학생 장학금 지급 비율",
+    description: "등록금 수입 대비 장학금 비율",
     format: (v) => `${v.toFixed(1)}%`,
   },
 ];
@@ -171,32 +172,25 @@ export const METRIC_MAP: Record<MetricKey, MetricMeta> = METRIC_LIST.reduce(
   {} as Record<MetricKey, MetricMeta>
 );
 
-export const GRADES: UniversityGrade[] = ["S", "A", "B", "C"];
+export const TIERS: PercentileTier[] = ["top10", "top25", "top50", "top100"];
 
-export const GRADE_LABELS: Record<UniversityGrade, string> = {
-  S: "S군",
-  A: "A군",
-  B: "B군",
-  C: "C군",
+export const TIER_LABELS: Record<PercentileTier, string> = {
+  top10: "상위 10%",
+  top25: "상위 25%",
+  top50: "상위 50%",
+  top100: "상위 100%",
 };
 
-export const GRADE_DESCRIPTIONS: Record<UniversityGrade, string> = {
-  S: "최상위 그룹",
-  A: "상위 그룹",
-  B: "중상위 그룹",
-  C: "중견·거점 그룹",
+export const TIER_COLORS: Record<PercentileTier, string> = {
+  top10: "#1D4ED8", // Blue
+  top25: "#0F766E", // Teal
+  top50: "#D97706", // Amber
+  top100: "#64748B", // Slate
 };
 
-export const GRADE_COLORS: Record<UniversityGrade, string> = {
-  S: "#1D4ED8", // Royal Blue
-  A: "#0F766E", // Deep Teal
-  B: "#D97706", // Amber
-  C: "#64748B", // Slate
-};
-
-export const GRADE_BADGE_CLASSES: Record<UniversityGrade, string> = {
-  S: "bg-blue-50 text-blue-700 border-blue-200",
-  A: "bg-teal-50 text-teal-700 border-teal-200",
-  B: "bg-amber-50 text-amber-800 border-amber-200",
-  C: "bg-slate-100 text-slate-700 border-slate-200",
+export const TIER_BADGE_CLASSES: Record<PercentileTier, string> = {
+  top10: "bg-blue-50 text-blue-700 border-blue-200",
+  top25: "bg-teal-50 text-teal-700 border-teal-200",
+  top50: "bg-amber-50 text-amber-800 border-amber-200",
+  top100: "bg-slate-100 text-slate-700 border-slate-200",
 };

@@ -24,18 +24,16 @@ import {
   ZoomIn,
   ZoomOut,
   X,
-  MousePointerClick,
 } from "lucide-react";
 import {
-  GRADES,
-  GRADE_BADGE_CLASSES,
-  GRADE_COLORS,
-  GRADE_DESCRIPTIONS,
-  GRADE_LABELS,
+  TIERS,
+  TIER_BADGE_CLASSES,
+  TIER_COLORS,
+  TIER_LABELS,
   type MetricKey,
+  type PercentileTier,
   type RegionGroup,
   type University,
-  type UniversityGrade,
 } from "@/lib/types";
 import { REGIONS } from "@/lib/universities";
 
@@ -47,7 +45,7 @@ interface MainDashboardProps {
 type SortKey = "rank" | "inputScore" | "outputScore" | "overallScore" | "diff";
 type SortDirection = "asc" | "desc";
 
-// 기본 화면에서 라벨 겹침 없이 띄울 주요 대학(각 군 대표)
+// 기본 화면에서 라벨 겹침 없이 띄울 주요 대학
 const DEFAULT_VISIBLE_LABELS = new Set([
   "snu",
   "kaist",
@@ -63,7 +61,11 @@ const DEFAULT_VISIBLE_LABELS = new Set([
   "pnu",
   "sejong",
   "hongik",
+  "cnu",
+  "seoultech",
   "kangwon",
+  "jnu-jeju",
+  "hansung",
 ]);
 
 interface CustomTooltipProps {
@@ -81,7 +83,7 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
       <div className="flex items-center gap-2">
         <span
           className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: GRADE_COLORS[uni.grade] }}
+          style={{ backgroundColor: TIER_COLORS[uni.tier] }}
         />
         <span className="text-sm font-bold text-slate-900">{uni.name}</span>
         <span className="text-xs font-semibold text-slate-500 tabular-nums">
@@ -90,9 +92,9 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
       </div>
       <div className="mt-1 flex items-center gap-1.5">
         <span
-          className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${GRADE_BADGE_CLASSES[uni.grade]}`}
+          className={`inline-flex rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${TIER_BADGE_CLASSES[uni.tier]}`}
         >
-          {GRADE_LABELS[uni.grade]}
+          {TIER_LABELS[uni.tier]}
         </span>
         <span className="text-[11px] text-slate-500">{uni.region}</span>
       </div>
@@ -110,7 +112,7 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
           </span>
         </div>
         <div className="flex items-center justify-between gap-6">
-          <span className="text-slate-500">아웃풋 - 인풋</span>
+          <span className="text-slate-500">차이</span>
           <span
             className={`font-semibold tabular-nums ${
               diff >= 0 ? "text-emerald-700" : "text-amber-700"
@@ -121,15 +123,12 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
           </span>
         </div>
       </div>
-      <p className="mt-2 text-[11px] font-medium text-blue-600">
-        클릭하여 비교 대상에 추가
-      </p>
     </div>
   );
 }
 
 export function MainDashboard({ universities, averages }: MainDashboardProps) {
-  const [gradeFilter, setGradeFilter] = useState<UniversityGrade | "전체">("전체");
+  const [tierFilter, setTierFilter] = useState<PercentileTier | "전체">("전체");
   const [regionFilter, setRegionFilter] = useState<RegionGroup | "전체">("전체");
   const [searchQuery, setSearchQuery] = useState("");
   const [showAllLabels, setShowAllLabels] = useState(false);
@@ -143,21 +142,34 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
   // 그래프에서 클릭해 선택된 2개 대학 slug
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
 
-  const filtered = useMemo(() => {
+  const isHighlighted = (u: University) => {
+    if (tierFilter !== "전체" && u.tier !== tierFilter) return false;
+    if (regionFilter !== "전체" && u.region !== regionFilter) return false;
     const q = searchQuery.trim().toLowerCase();
-    return universities.filter((u) => {
-      if (gradeFilter !== "전체" && u.grade !== gradeFilter) return false;
+    if (q) {
+      const hay = `${u.name} ${u.shortName} ${u.englishName} ${u.city} ${u.region} ${TIER_LABELS[u.tier]}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  };
+
+  const hasAnyHighlightFilter =
+    tierFilter !== "전체" ||
+    regionFilter !== "전체" ||
+    searchQuery.trim() !== "";
+
+  const tableRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const matched = universities.filter((u) => {
       if (regionFilter !== "전체" && u.region !== regionFilter) return false;
       if (q) {
-        const hay = `${u.name} ${u.shortName} ${u.englishName} ${u.city} ${u.region} ${GRADE_LABELS[u.grade]}`.toLowerCase();
+        const hay = `${u.name} ${u.shortName} ${u.englishName} ${u.city} ${u.region} ${TIER_LABELS[u.tier]}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [universities, gradeFilter, regionFilter, searchQuery]);
 
-  const sorted = useMemo(() => {
-    return [...filtered].sort((a, b) => {
+    return [...matched].sort((a, b) => {
       const getVal = (u: University) => {
         if (sortKey === "rank") return u.rank;
         if (sortKey === "diff") return u.outputScore - u.inputScore;
@@ -167,12 +179,17 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
       const valB = getVal(b);
       return sortDir === "asc" ? valA - valB : valB - valA;
     });
-  }, [filtered, sortKey, sortDir]);
+  }, [universities, regionFilter, searchQuery, sortKey, sortDir]);
 
-  const gradeCounts = useMemo(() => {
-    const counts: Record<UniversityGrade, number> = { S: 0, A: 0, B: 0, C: 0 };
+  const tierCounts = useMemo(() => {
+    const counts: Record<PercentileTier, number> = {
+      top10: 0,
+      top25: 0,
+      top50: 0,
+      top100: 0,
+    };
     universities.forEach((u) => {
-      counts[u.grade] += 1;
+      counts[u.tier] += 1;
     });
     return counts;
   }, [universities]);
@@ -201,7 +218,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
   const resetFilters = () => {
     setSearchQuery("");
     setRegionFilter("전체");
-    setGradeFilter("전체");
+    setTierFilter("전체");
     setSortKey("rank");
     setSortDir("asc");
   };
@@ -224,48 +241,30 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
   const avgInput = Number(averages.inputScore.toFixed(1));
   const avgOutput = Number(averages.outputScore.toFixed(1));
 
-  // 도메인 여백을 넉넉히 두어 외곽 점과 라벨이 잘리지 않게 설정
-  const xMin = 68;
+  const xMin = 64;
   const xMax = 99;
-  const yMin = 70;
+  const yMin = 64;
   const yMax = 100;
 
   const minCanvasWidth = Math.round(640 * (zoomPercent / 100));
-
-  const hasActiveFilter =
-    searchQuery.trim() !== "" ||
-    regionFilter !== "전체" ||
-    gradeFilter !== "전체";
 
   const uniA = selectedUnis[0];
   const uniB = selectedUnis[1];
 
   return (
-    <div className="space-y-6">
-      {/* 컴팩트 헤더 */}
+    <div className="space-y-5">
+      {/* 담백한 타이틀 + 상위 % 그룹 버튼 */}
       <section className="space-y-3">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              대학 순위: 인풋 vs 아웃풋
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              한국 주요 30개 대학을 그룹군(S·A·B·C)별 색상으로 한눈에 보고, 그래프에서 대학 2개를 클릭해 바로 비교하세요.
-            </p>
-          </div>
-          <p className="text-xs text-slate-500 tabular-nums">
-            기준선 평균 · 인풋 <strong className="text-slate-700">{avgInput}</strong> / 아웃풋{" "}
-            <strong className="text-slate-700">{avgOutput}</strong>
-          </p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          대학 순위 비교
+        </h1>
 
-        {/* 그룹군 범례 & 필터: 모바일에서 1~2줄 컴팩트 배치 */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={() => setGradeFilter("전체")}
+            onClick={() => setTierFilter("전체")}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-              gradeFilter === "전체"
+              tierFilter === "전체"
                 ? "border-slate-900 bg-slate-900 text-white"
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
@@ -274,14 +273,13 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
             <span className="opacity-75 tabular-nums">{universities.length}</span>
           </button>
 
-          {GRADES.map((g) => {
-            const active = gradeFilter === g;
+          {TIERS.map((t) => {
+            const active = tierFilter === t;
             return (
               <button
-                key={g}
+                key={t}
                 type="button"
-                onClick={() => setGradeFilter(active ? "전체" : g)}
-                title={GRADE_DESCRIPTIONS[g]}
+                onClick={() => setTierFilter(active ? "전체" : t)}
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                   active
                     ? "border-slate-900 bg-slate-900 text-white"
@@ -290,31 +288,24 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
               >
                 <span
                   className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: GRADE_COLORS[g] }}
+                  style={{ backgroundColor: TIER_COLORS[t] }}
                 />
-                <span>{GRADE_LABELS[g]}</span>
-                <span className="hidden text-[11px] font-normal opacity-70 sm:inline">
-                  {GRADE_DESCRIPTIONS[g]}
-                </span>
-                <span className="opacity-75 tabular-nums">{gradeCounts[g]}</span>
+                <span>{TIER_LABELS[t]}</span>
+                <span className="opacity-75 tabular-nums">{tierCounts[t]}</span>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* 핵심: 인풋-아웃풋 산점도 그래프 */}
-      <section className="panel overflow-hidden" aria-labelledby="scatter-heading">
+      {/* 인풋-아웃풋 산점도 (전체 50개교 항상 유지 + 비선택 그룹 Dimming) */}
+      <section className="panel overflow-hidden" aria-label="인풋 아웃풋 산점도">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2">
-            <h2
-              id="scatter-heading"
-              className="text-sm font-bold text-slate-900 sm:text-base"
-            >
-              인풋–아웃풋 분포도
-            </h2>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 tabular-nums">
-              {filtered.length}개교
+          <div className="flex items-center gap-2 text-xs text-slate-600 tabular-nums sm:text-sm">
+            <span className="font-bold text-slate-900">인풋–아웃풋</span>
+            <span className="text-slate-300">|</span>
+            <span>
+              평균 {avgInput} / {avgOutput}
             </span>
           </div>
 
@@ -357,267 +348,230 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
           </div>
         </div>
 
-        {/* 모바일 가로 스크롤 hint */}
-        <div className="flex items-center justify-between bg-slate-50/70 px-4 py-1.5 text-[11px] text-slate-500 sm:hidden">
-          <span>← 좌우로 밀어 확대 그래프 탐색</span>
-          <span>점을 탭해 2개 비교</span>
-        </div>
-
-        {/* 가로 스크롤 가능한 넉넉한 높이의 캔버스 */}
+        {/* 가로 스크롤 가능한 확대 캔버스 */}
         <div className="overflow-x-auto px-1 pb-2 pt-3 sm:px-3">
-          {filtered.length === 0 ? (
-            <div className="flex h-[400px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 mx-3 my-2 text-center">
-              <p className="text-sm font-medium text-slate-700">
-                조건에 맞는 대학이 없습니다.
-              </p>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+          <div
+            style={{
+              minWidth: `${minCanvasWidth}px`,
+              width: zoomPercent > 100 ? `${zoomPercent}%` : "100%",
+            }}
+            className="h-[420px] sm:h-[520px]"
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart
+                margin={{ top: 28, right: 32, bottom: 32, left: 16 }}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                필터 초기화
-              </button>
-            </div>
-          ) : (
-            <div
-              style={{
-                minWidth: `${minCanvasWidth}px`,
-                width: zoomPercent > 100 ? `${zoomPercent}%` : "100%",
-              }}
-              className="h-[420px] sm:h-[500px]"
-            >
-              <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart
-                  margin={{ top: 28, right: 32, bottom: 32, left: 16 }}
-                >
-                  {/* 사분면 은은한 배경 음영 */}
-                  <ReferenceArea
-                    x1={avgInput}
-                    x2={xMax}
-                    y1={avgOutput}
-                    y2={yMax}
-                    fill="#eff6ff"
-                    fillOpacity={0.55}
-                    ifOverflow="hidden"
-                  />
-                  <ReferenceArea
-                    x1={xMin}
-                    x2={avgInput}
-                    y1={avgOutput}
-                    y2={yMax}
-                    fill="#f0fdfa"
-                    fillOpacity={0.5}
-                    ifOverflow="hidden"
-                  />
+                <ReferenceArea
+                  x1={avgInput}
+                  x2={xMax}
+                  y1={avgOutput}
+                  y2={yMax}
+                  fill="#eff6ff"
+                  fillOpacity={0.5}
+                  ifOverflow="hidden"
+                />
+                <ReferenceArea
+                  x1={xMin}
+                  x2={avgInput}
+                  y1={avgOutput}
+                  y2={yMax}
+                  fill="#f0fdfa"
+                  fillOpacity={0.45}
+                  ifOverflow="hidden"
+                />
 
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
 
-                  <XAxis
-                    type="number"
-                    dataKey="inputScore"
-                    name="인풋 지수"
-                    domain={[xMin, xMax]}
-                    tickCount={7}
-                    tick={{ fontSize: 12, fill: "#64748b" }}
-                    label={{
-                      value: "인풋 지수 (Input →)",
-                      position: "insideBottom",
-                      offset: -18,
-                      fontSize: 12,
-                      fill: "#334155",
-                      fontWeight: 700,
-                    }}
-                  />
-                  <YAxis
-                    type="number"
-                    dataKey="outputScore"
-                    name="아웃풋 지수"
-                    domain={[yMin, yMax]}
-                    tickCount={7}
-                    tick={{ fontSize: 12, fill: "#64748b" }}
-                    label={{
-                      value: "아웃풋 지수 (Output ↑)",
-                      angle: -90,
-                      position: "insideLeft",
-                      offset: 2,
-                      fontSize: 12,
-                      fill: "#334155",
-                      fontWeight: 700,
-                      style: { textAnchor: "middle" },
-                    }}
-                  />
+                <XAxis
+                  type="number"
+                  dataKey="inputScore"
+                  name="인풋 지수"
+                  domain={[xMin, xMax]}
+                  tickCount={8}
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                  label={{
+                    value: "인풋 (Input)",
+                    position: "insideBottom",
+                    offset: -18,
+                    fontSize: 12,
+                    fill: "#334155",
+                    fontWeight: 700,
+                  }}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="outputScore"
+                  name="아웃풋 지수"
+                  domain={[yMin, yMax]}
+                  tickCount={8}
+                  tick={{ fontSize: 12, fill: "#64748b" }}
+                  label={{
+                    value: "아웃풋 (Output)",
+                    angle: -90,
+                    position: "insideLeft",
+                    offset: 2,
+                    fontSize: 12,
+                    fill: "#334155",
+                    fontWeight: 700,
+                    style: { textAnchor: "middle" },
+                  }}
+                />
 
-                  {/* 가로·세로 평균 기준선 */}
-                  <ReferenceLine
-                    x={avgInput}
-                    stroke="#334155"
-                    strokeWidth={1.5}
-                    strokeDasharray="6 4"
-                    label={{
-                      value: `인풋 평균 ${avgInput}`,
-                      position: "top",
-                      fill: "#334155",
-                      fontSize: 11,
-                      fontWeight: 600,
-                    }}
-                  />
-                  <ReferenceLine
-                    y={avgOutput}
-                    stroke="#334155"
-                    strokeWidth={1.5}
-                    strokeDasharray="6 4"
-                    label={{
-                      value: `아웃풋 평균 ${avgOutput}`,
-                      position: "insideTopRight",
-                      fill: "#334155",
-                      fontSize: 11,
-                      fontWeight: 600,
-                    }}
-                  />
+                {/* 가로·세로 평균 기준선 */}
+                <ReferenceLine
+                  x={avgInput}
+                  stroke="#334155"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  label={{
+                    value: `${avgInput}`,
+                    position: "top",
+                    fill: "#334155",
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
+                />
+                <ReferenceLine
+                  y={avgOutput}
+                  stroke="#334155"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  label={{
+                    value: `${avgOutput}`,
+                    position: "insideTopRight",
+                    fill: "#334155",
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
+                />
 
-                  {/* 우상단 사분면 가이드 */}
-                  <ReferenceLine
-                    x={xMax - 0.8}
-                    stroke="transparent"
-                    label={{
-                      value: "최상위 균형",
-                      position: "insideTopRight",
-                      fill: "#1d4ed8",
-                      fontSize: 11,
-                      fontWeight: 600,
-                    }}
-                  />
-                  {/* 좌상단 사분면 가이드 */}
-                  <ReferenceLine
-                    x={xMin + 0.8}
-                    stroke="transparent"
-                    label={{
-                      value: "고효율 (아웃풋↑)",
-                      position: "insideTopLeft",
-                      fill: "#0f766e",
-                      fontSize: 11,
-                      fontWeight: 600,
-                    }}
-                  />
-                  {/* 우하단 사분면 가이드 */}
-                  <ReferenceLine
-                    x={xMax - 0.8}
-                    y={yMin + 1}
-                    stroke="transparent"
-                    label={{
-                      value: "잠재력 (인풋↑)",
-                      position: "insideBottomRight",
-                      fill: "#64748b",
-                      fontSize: 11,
-                      fontWeight: 500,
-                    }}
-                  />
+                <Tooltip
+                  cursor={{ strokeDasharray: "3 3", stroke: "#94a3b8" }}
+                  content={<ScatterTooltip />}
+                />
 
-                  <Tooltip
-                    cursor={{ strokeDasharray: "3 3", stroke: "#94a3b8" }}
-                    content={<ScatterTooltip />}
-                  />
+                <Scatter
+                  data={universities}
+                  onClick={(point: unknown) => {
+                    const p = point as { payload?: University; slug?: string };
+                    const slug = p?.slug ?? p?.payload?.slug;
+                    if (slug) toggleSelectUniversity(slug);
+                  }}
+                  className="cursor-pointer"
+                  shape={(props: unknown) => {
+                    const { cx, cy, payload } = props as {
+                      cx?: number;
+                      cy?: number;
+                      payload: University;
+                    };
+                    if (cx == null || cy == null) return <g />;
 
-                  <Scatter
-                    data={filtered}
-                    onClick={(point: unknown) => {
-                      const p = point as { payload?: University; slug?: string };
-                      const slug = p?.slug ?? p?.payload?.slug;
-                      if (slug) toggleSelectUniversity(slug);
-                    }}
-                    className="cursor-pointer"
-                    shape={(props: unknown) => {
-                      const { cx, cy, payload } = props as {
-                        cx?: number;
-                        cy?: number;
-                        payload: University;
-                      };
-                      if (cx == null || cy == null) return <g />;
+                    const selectedIdx = selectedSlugs.indexOf(payload.slug);
+                    const isSelected = selectedIdx !== -1;
+                    const highlighted = isHighlighted(payload);
+                    const dimmed = hasAnyHighlightFilter && !highlighted && !isSelected;
 
-                      const selectedIdx = selectedSlugs.indexOf(payload.slug);
-                      const isSelected = selectedIdx !== -1;
-                      const color = GRADE_COLORS[payload.grade];
-                      const showLabel =
-                        isSelected ||
-                        showAllLabels ||
-                        DEFAULT_VISIBLE_LABELS.has(payload.slug);
+                    const baseColor = TIER_COLORS[payload.tier];
+                    const fillColor = dimmed ? "#94a3b8" : baseColor;
+                    const fillOpacity = dimmed
+                      ? 0.14
+                      : hasAnyHighlightFilter
+                      ? 1
+                      : 0.92;
+                    const radius = isSelected
+                      ? 8.5
+                      : dimmed
+                      ? 4.5
+                      : hasAnyHighlightFilter
+                      ? 7.5
+                      : 5.8;
 
-                      return (
-                        <g className="cursor-pointer">
-                          {/* 모바일 터치 편의를 위한 넓은 투명 hit target */}
-                          <circle cx={cx} cy={cy} r={16} fill="transparent" />
+                    const showLabel =
+                      isSelected ||
+                      (!dimmed &&
+                        (showAllLabels ||
+                          (tierFilter !== "전체" && highlighted) ||
+                          DEFAULT_VISIBLE_LABELS.has(payload.slug)));
 
-                          {/* 선택 시 외곽 강조 링 */}
-                          {isSelected && (
-                            <circle
-                              cx={cx}
-                              cy={cy}
-                              r={13}
-                              fill={color}
-                              fillOpacity={0.16}
-                              stroke="#0f172a"
-                              strokeWidth={2}
-                            />
-                          )}
+                    return (
+                      <g className="cursor-pointer">
+                        {/* 모바일 터치 영역 확대 */}
+                        <circle cx={cx} cy={cy} r={16} fill="transparent" />
 
-                          {/* 실제 노드 */}
+                        {/* 2클릭 선택 시 외곽 강조 링 */}
+                        {isSelected && (
                           <circle
                             cx={cx}
                             cy={cy}
-                            r={isSelected ? 8 : 6}
-                            fill={color}
-                            fillOpacity={
-                              selectedSlugs.length > 0 && !isSelected ? 0.55 : 0.92
-                            }
-                            stroke="#ffffff"
-                            strokeWidth={1.8}
+                            r={13.5}
+                            fill={baseColor}
+                            fillOpacity={0.16}
+                            stroke="#0f172a"
+                            strokeWidth={2}
                           />
+                        )}
 
-                          {/* 라벨 */}
-                          {showLabel && (
-                            <text
-                              x={cx}
-                              y={cy - (isSelected ? 16 : 10)}
-                              textAnchor="middle"
-                              fill={isSelected ? "#0f172a" : "#334155"}
-                              fontSize={isSelected ? 12 : 10.5}
-                              fontWeight={isSelected ? 800 : 600}
-                              className="pointer-events-none select-none"
-                              style={{
-                                paintOrder: "stroke",
-                                stroke: "#ffffff",
-                                strokeWidth: "3px",
-                                strokeLinejoin: "round",
-                              }}
-                            >
-                              {isSelected ? `${selectedIdx + 1}. ` : ""}
-                              {payload.shortName}
-                            </text>
-                          )}
-                        </g>
-                      );
-                    }}
-                  >
-                    {filtered.map((entry) => (
-                      <Cell key={entry.slug} fill={GRADE_COLORS[entry.grade]} />
-                    ))}
-                  </Scatter>
-                </ScatterChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+                        {/* 실제 노드 */}
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={radius}
+                          fill={fillColor}
+                          fillOpacity={fillOpacity}
+                          stroke={
+                            dimmed
+                              ? "transparent"
+                              : hasAnyHighlightFilter && !isSelected
+                              ? "#0f172a"
+                              : "#ffffff"
+                          }
+                          strokeWidth={
+                            hasAnyHighlightFilter && !dimmed && !isSelected
+                              ? 1.2
+                              : 1.6
+                          }
+                        />
+
+                        {/* 라벨 */}
+                        {showLabel && (
+                          <text
+                            x={cx}
+                            y={cy - (isSelected ? 16 : radius + 4)}
+                            textAnchor="middle"
+                            fill={isSelected ? "#0f172a" : "#334155"}
+                            fontSize={isSelected ? 12 : 10}
+                            fontWeight={isSelected ? 800 : 600}
+                            className="pointer-events-none select-none"
+                            style={{
+                              paintOrder: "stroke",
+                              stroke: "#ffffff",
+                              strokeWidth: "3px",
+                              strokeLinejoin: "round",
+                            }}
+                          >
+                            {isSelected ? `${selectedIdx + 1}. ` : ""}
+                            {payload.shortName}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  }}
+                >
+                  {universities.map((entry) => (
+                    <Cell key={entry.slug} fill={TIER_COLORS[entry.tier]} />
+                  ))}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
-        {/* 그래프 2개 클릭 간편 1:1 비교 패널 */}
+        {/* 그래프 2클릭 간편 비교 카드 */}
         <div className="border-t border-slate-200 bg-slate-50/80 p-4 sm:p-5">
           {selectedUnis.length === 0 && (
-            <div className="flex flex-col items-center justify-center gap-1.5 py-2 text-center sm:flex-row sm:gap-2.5">
-              <MousePointerClick className="h-4 w-4 text-blue-600" />
-              <p className="text-xs font-medium text-slate-600 sm:text-sm">
-                위 산점도에서 궁금한 <strong className="text-slate-900">대학 2개를 클릭</strong>하면 이곳에 핵심 수치가 나란히 비교됩니다.
-              </p>
-            </div>
+            <p className="py-1 text-center text-xs font-medium text-slate-500 sm:text-sm">
+              대학 2개를 클릭해 비교
+            </p>
           )}
 
           {selectedUnis.length === 1 && uniA && (
@@ -626,21 +580,21 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1 font-bold text-slate-900 shadow-xs">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: GRADE_COLORS[uniA.grade] }}
+                    style={{ backgroundColor: TIER_COLORS[uniA.tier] }}
                   />
                   1. {uniA.name}
                   <span className="text-xs font-normal text-slate-500">
-                    ({GRADE_LABELS[uniA.grade]} · #{uniA.rank})
+                    ({TIER_LABELS[uniA.tier]} · #{uniA.rank})
                   </span>
                 </span>
-                <span className="text-xs font-medium text-blue-700 sm:text-sm">
-                  그래프에서 대학 1곳을 더 클릭해 비교해보세요.
+                <span className="text-xs text-slate-500">
+                  1곳 더 선택
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedSlugs([])}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
               >
                 <X className="h-3.5 w-3.5" />
                 선택 해제
@@ -650,15 +604,8 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
 
           {selectedUnis.length === 2 && uniA && uniB && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 sm:text-base">
-                    1:1 간편 비교
-                  </h3>
-                  <span className="text-[11px] text-slate-500">
-                    다른 대학을 클릭하면 자동으로 교체됩니다.
-                  </span>
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-slate-900">1:1 비교</h2>
                 <button
                   type="button"
                   onClick={() => setSelectedSlugs([])}
@@ -689,27 +636,27 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                               {idx + 1}
                             </span>
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${GRADE_BADGE_CLASSES[u.grade]}`}
+                              className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_BADGE_CLASSES[u.tier]}`}
                             >
-                              {GRADE_LABELS[u.grade]}
+                              {TIER_LABELS[u.tier]}
                             </span>
                             <span
                               className={`text-xs font-semibold tabular-nums ${
                                 rankHigher ? "text-blue-700" : "text-slate-500"
                               }`}
                             >
-                              종합 #{u.rank}
+                              #{u.rank}
                             </span>
                           </div>
-                          <h4 className="mt-1.5 text-lg font-bold text-slate-900">
+                          <h3 className="mt-1.5 text-lg font-bold text-slate-900">
                             {u.name}
-                          </h4>
+                          </h3>
                           <p className="text-[11px] text-slate-500">{u.city}</p>
                         </div>
 
                         <Link
                           href={`/univ/${u.slug}`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100"
                         >
                           상세
                           <ExternalLink className="h-3 w-3" />
@@ -719,7 +666,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
                         <div className="rounded-lg bg-slate-50 px-2.5 py-2 text-center">
                           <span className="block text-[10px] font-medium text-slate-500">
-                            인풋 지수
+                            인풋
                           </span>
                           <span
                             className={`mt-0.5 block text-base font-bold tabular-nums ${
@@ -731,7 +678,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                         </div>
                         <div className="rounded-lg bg-slate-50 px-2.5 py-2 text-center">
                           <span className="block text-[10px] font-medium text-slate-500">
-                            아웃풋 지수
+                            아웃풋
                           </span>
                           <span
                             className={`mt-0.5 block text-base font-bold tabular-nums ${
@@ -743,7 +690,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                         </div>
                         <div className="rounded-lg bg-slate-50 px-2.5 py-2 text-center">
                           <span className="block text-[10px] font-medium text-slate-500">
-                            차이 (Out-In)
+                            차이
                           </span>
                           <span
                             className={`mt-0.5 block text-base font-bold tabular-nums ${
@@ -764,35 +711,10 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
         </div>
       </section>
 
-      {/* 30개교 요약 테이블 (국립/사립 제거, 그룹군만 표시) */}
-      <section className="panel overflow-hidden" aria-labelledby="table-heading">
+      {/* 50개교 순위 테이블 */}
+      <section className="panel overflow-hidden" aria-label="대학 순위 목록">
         <div className="border-b border-slate-100 p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2
-                id="table-heading"
-                className="text-base font-bold text-slate-900 sm:text-lg"
-              >
-                30개교 순위 목록
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                체크박스로 선택해도 위 그래프의 1:1 간편 비교와 즉시 연동됩니다.
-              </p>
-            </div>
-
-            {hasActiveFilter && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                필터 초기화
-              </button>
-            )}
-          </div>
-
-          <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -800,27 +722,40 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="대학명, 지역 검색 (예: 서울대, 부산)"
+                placeholder="대학명, 지역 검색"
                 className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-500/15"
               />
             </div>
 
-            <select
-              id="univ-region-filter"
-              aria-label="지역 필터"
-              value={regionFilter}
-              onChange={(e) =>
-                setRegionFilter(e.target.value as RegionGroup | "전체")
-              }
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
-            >
-              <option value="전체">전체 지역</option>
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                id="univ-region-filter"
+                aria-label="지역 필터"
+                value={regionFilter}
+                onChange={(e) =>
+                  setRegionFilter(e.target.value as RegionGroup | "전체")
+                }
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-blue-500"
+              >
+                <option value="전체">전체 지역</option>
+                {REGIONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+
+              {hasAnyHighlightFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  초기화
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -839,7 +774,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                   </button>
                 </th>
                 <th className="px-4 py-3">대학명</th>
-                <th className="px-3 py-3">그룹군</th>
+                <th className="px-3 py-3">상위 %</th>
                 <th className="px-3 py-3">지역</th>
                 <th className="px-3 py-3 text-right">
                   <button
@@ -881,15 +816,17 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {sorted.map((u) => {
+              {tableRows.map((u) => {
                 const isChecked = selectedSlugs.includes(u.slug);
+                const dimmedRow = tierFilter !== "전체" && u.tier !== tierFilter;
                 const diff = u.outputScore - u.inputScore;
+
                 return (
                   <tr
                     key={u.slug}
-                    className={`transition-colors hover:bg-slate-50/90 ${
+                    className={`transition-opacity hover:bg-slate-50/90 ${
                       isChecked ? "bg-blue-50/40" : ""
-                    }`}
+                    } ${dimmedRow && !isChecked ? "opacity-35" : ""}`}
                   >
                     <td className="px-4 py-3 text-center">
                       <input
@@ -913,13 +850,13 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     </td>
                     <td className="px-3 py-3">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${GRADE_BADGE_CLASSES[u.grade]}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TIER_BADGE_CLASSES[u.tier]}`}
                       >
                         <span
                           className="h-1.5 w-1.5 rounded-full"
-                          style={{ backgroundColor: GRADE_COLORS[u.grade] }}
+                          style={{ backgroundColor: TIER_COLORS[u.tier] }}
                         />
-                        {GRADE_LABELS[u.grade]}
+                        {TIER_LABELS[u.tier]}
                       </span>
                     </td>
                     <td className="px-3 py-3 text-xs text-slate-600">
@@ -945,7 +882,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     <td className="px-4 py-3 text-center">
                       <Link
                         href={`/univ/${u.slug}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50"
                       >
                         보기
                         <ExternalLink className="h-3 w-3" />
@@ -954,13 +891,13 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                   </tr>
                 );
               })}
-              {sorted.length === 0 && (
+              {tableRows.length === 0 && (
                 <tr>
                   <td
                     colSpan={10}
                     className="px-4 py-10 text-center text-sm text-slate-500"
                   >
-                    검색 조건에 해당하는 대학이 없습니다.
+                    검색 결과 없음
                   </td>
                 </tr>
               )}

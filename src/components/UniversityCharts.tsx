@@ -46,7 +46,7 @@ export function UniversityCharts({
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <div className="panel p-5 sm:p-6">
         <h3 className="text-base font-bold text-slate-900">
-          30개교 평균 대비 역량 프로필
+          50개교 평균 대비 역량 프로필
         </h3>
         <p className="mt-0.5 text-xs text-slate-500">
           6대 핵심 지표를 20~100점 기준으로 정규화한 결과입니다 (등록금은 낮을수록 고득점).
@@ -73,7 +73,7 @@ export function UniversityCharts({
                 strokeWidth={2}
               />
               <Radar
-                name="30개교 평균"
+                name="50개교 평균"
                 dataKey="average"
                 stroke="#64748b"
                 fill="#94a3b8"
@@ -99,7 +99,7 @@ export function UniversityCharts({
           평균 대비 정규화 점수 차이
         </h3>
         <p className="mt-0.5 text-xs text-slate-500">
-          0 기준선보다 오른쪽(+)이면 30개교 평균 대비 강점, 왼쪽(-)이면 보완 영역입니다.
+          0 기준선보다 오른쪽(+)이면 50개교 평균 대비 강점, 왼쪽(-)이면 보완 영역입니다.
         </p>
         <div className="mt-4 h-[320px] w-full">
           <ResponsiveContainer width="100%" height="100%">
