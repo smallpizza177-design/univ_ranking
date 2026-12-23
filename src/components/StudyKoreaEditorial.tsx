@@ -140,7 +140,6 @@ export function StudyKoreaEditorial({
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
 
   const [program, setProgram] = useState<ProgramType>("bachelor");
-  const [matchRegion, setMatchRegion] = useState<StudyRegion | "anywhere">("anywhere");
   const [matchBudget, setMatchBudget] = useState<BudgetTier>("tier2");
   const [matchPriority, setMatchPriority] = useState<PriorityType>("balanced");
 
@@ -166,7 +165,7 @@ export function StudyKoreaEditorial({
 
   const quickMatchResults = useMemo(() => {
     const candidates = withEstAnnual.filter((item) => {
-      if (matchRegion !== "anywhere" && item.uni.region !== matchRegion) {
+      if (regionFilter !== "all" && item.uni.region !== regionFilter) {
         return false;
       }
       if (item.estAnnualKRW > activeBudgetCap) {
@@ -202,14 +201,14 @@ export function StudyKoreaEditorial({
     });
 
     return sorted.slice(0, 5);
-  }, [withEstAnnual, matchRegion, activeBudgetCap, matchPriority, universities.length]);
+  }, [withEstAnnual, regionFilter, activeBudgetCap, matchPriority, universities.length]);
 
   const handleExpandToClosestBudget = () => {
     const inRegion = withEstAnnual.filter((item) =>
-      matchRegion === "anywhere" ? true : item.uni.region === matchRegion
+      regionFilter === "all" ? true : item.uni.region === regionFilter
     );
     if (inRegion.length === 0) {
-      setMatchRegion("anywhere");
+      setRegionFilter("all");
       return;
     }
     const minInRegion = Math.min(...inRegion.map((item) => item.estAnnualKRW));
@@ -358,77 +357,13 @@ export function StudyKoreaEditorial({
   return (
     <div className="space-y-20 sm:space-y-24">
       {/* 1. Hero — left-aligned editorial header */}
-      <section className="space-y-8 pt-6 sm:pt-10">
-        <div className="space-y-3">
-          <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#181816] sm:text-6xl">
-            {dict.heroTitle}
-          </h1>
-          <p className="text-base text-[#5C5D57] sm:text-lg">
-            {dict.heroSummary}
-          </p>
-        </div>
-
-        {/* Underline text filters */}
-        <div className="flex flex-col gap-4 border-b border-[#DFDAD0] pb-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-            <div className="flex items-center gap-4">
-              {(["all", "seoul", "metro", "regional"] as const).map((r) => {
-                const active = regionFilter === r;
-                return (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setRegionFilter(r)}
-                    className={`pb-1 transition-colors ${
-                      active
-                        ? "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
-                        : "text-[#5C5D57] hover:text-[#181816]"
-                    }`}
-                  >
-                    {r === "all" ? dict.filters.all : dict.filters[r]}
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className="hidden h-3.5 w-px bg-[#DFDAD0] sm:inline-block" />
-
-            <div className="flex items-center gap-4">
-              {(["public", "private"] as const).map((t) => {
-                const active = typeFilter === t;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTypeFilter(active ? "all" : t)}
-                    className={`pb-1 transition-colors ${
-                      active
-                        ? t === "public"
-                          ? "border-b-2 border-[#477269] font-semibold text-[#181816]"
-                          : "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
-                        : "text-[#5C5D57] hover:text-[#181816]"
-                    }`}
-                  >
-                    {dict.filters[t]}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-4 lg:justify-end">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={dict.filters.searchPlaceholder}
-              className="w-52 border-b border-[#CFC9BC] bg-transparent py-1 text-sm text-[#181816] outline-none placeholder:text-[#8E8C84] focus:border-[#1F3A5F]"
-            />
-            <span className="shrink-0 text-xs text-[#5C5D57] tabular-nums">
-              {filtered.length} {dict.filters.countSuffix}
-            </span>
-          </div>
-        </div>
+      <section className="space-y-3 pt-6 sm:pt-10">
+        <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#181816] sm:text-6xl">
+          {dict.heroTitle}
+        </h1>
+        <p className="text-base text-[#5C5D57] sm:text-lg">
+          {dict.heroSummary}
+        </p>
       </section>
 
       {/* Quick Match — transparent client-side rule-based shortlist (max 5) */}
@@ -482,20 +417,20 @@ export function StudyKoreaEditorial({
               {dict.quickMatch.regionLabel}
             </span>
             <div className="flex flex-wrap items-center gap-3.5 text-xs sm:text-sm">
-              {(["anywhere", "seoul", "metro", "regional"] as const).map((r) => {
-                const active = matchRegion === r;
+              {(["all", "seoul", "metro", "regional"] as const).map((r) => {
+                const active = regionFilter === r;
                 return (
                   <button
                     key={r}
                     type="button"
-                    onClick={() => setMatchRegion(r)}
+                    onClick={() => setRegionFilter(r)}
                     className={`pb-0.5 transition-colors ${
                       active
                         ? "border-b-2 border-[#1F3A5F] font-semibold text-[#181816]"
                         : "text-[#5C5D57] hover:text-[#181816]"
                     }`}
                   >
-                    {r === "anywhere" ? dict.quickMatch.anywhere : dict.filters[r]}
+                    {r === "all" ? dict.quickMatch.anywhere : dict.filters[r]}
                   </button>
                 );
               })}
@@ -572,10 +507,10 @@ export function StudyKoreaEditorial({
               {dict.quickMatch.emptyMessage}
             </p>
             <div className="flex flex-wrap items-center gap-5 text-xs font-semibold">
-              {matchRegion !== "anywhere" && (
+              {regionFilter !== "all" && (
                 <button
                   type="button"
-                  onClick={() => setMatchRegion("anywhere")}
+                  onClick={() => setRegionFilter("all")}
                   className="border-b border-[#1F3A5F] pb-0.5 text-[#1F3A5F] hover:opacity-75"
                 >
                   {dict.quickMatch.expandRegionBtn}
@@ -674,13 +609,41 @@ export function StudyKoreaEditorial({
                 {dict.map.heading}
               </h2>
               <div className="flex items-center gap-4 text-xs text-[#5C5D57]">
-                <span className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTypeFilter(typeFilter === "public" ? "all" : "public")
+                  }
+                  className={`inline-flex items-center gap-1.5 pb-0.5 transition-colors ${
+                    typeFilter === "public"
+                      ? "border-b border-[#477269] font-semibold text-[#181816]"
+                      : typeFilter === "private"
+                      ? "opacity-45 hover:opacity-100"
+                      : "hover:text-[#181816]"
+                  }`}
+                >
                   <span className="h-2 w-2 rounded-full bg-[#477269]" />
                   {dict.filters.public}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setTypeFilter(typeFilter === "private" ? "all" : "private")
+                  }
+                  className={`inline-flex items-center gap-1.5 pb-0.5 transition-colors ${
+                    typeFilter === "private"
+                      ? "border-b border-[#1F3A5F] font-semibold text-[#181816]"
+                      : typeFilter === "public"
+                      ? "opacity-45 hover:opacity-100"
+                      : "hover:text-[#181816]"
+                  }`}
+                >
                   <span className="h-2 w-2 rounded-full bg-[#1F3A5F]" />
                   {dict.filters.private}
+                </button>
+                <span className="text-[#CFC9BC]">|</span>
+                <span className="tabular-nums">
+                  {filtered.length} {dict.filters.countSuffix}
                 </span>
               </div>
             </div>
@@ -1134,13 +1097,22 @@ export function StudyKoreaEditorial({
 
       {/* 4. University Reference — Hairline Editorial List with Est. Ranges */}
       <section id="directory" className="scroll-mt-20 border-t border-[#DFDAD0] pt-14">
-        <div className="mb-6 flex items-baseline justify-between">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <h2 className="text-lg font-semibold tracking-tight text-[#181816]">
             {dict.directory.heading}
           </h2>
-          <span className="text-xs text-[#5C5D57] tabular-nums">
-            {filtered.length}
-          </span>
+          <div className="flex items-center gap-4">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={dict.filters.searchPlaceholder}
+              className="w-48 border-b border-[#CFC9BC] bg-transparent py-1 text-xs text-[#181816] outline-none placeholder:text-[#8E8C84] focus:border-[#1F3A5F] sm:w-56"
+            />
+            <span className="shrink-0 text-xs text-[#5C5D57] tabular-nums">
+              {filtered.length}
+            </span>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
