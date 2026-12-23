@@ -1,4 +1,4 @@
-export type PercentileTier = "top10" | "top25" | "top50" | "top100";
+export type PercentileTier = "top5" | "top10" | "top20" | "top25";
 
 export type RegionGroup =
   | "서울"
@@ -36,7 +36,8 @@ export interface University {
   competitionRate: number; // 신입생 경쟁률 (:1)
   scholarshipRatio: number; // 장학금 수혜율 (등록금 대비 %)
   rank: number; // overallScore 기준 순위 (1~50)
-  tier: PercentileTier; // 상위 % 그룹 (rank 기준 자동 계산)
+  nationalPercentile: number; // 전국 4년제 200개교 기준 상위 %
+  tier: PercentileTier; // 전국 4년제 기준 상위 % 그룹
 }
 
 export type MetricKey =
@@ -172,25 +173,35 @@ export const METRIC_MAP: Record<MetricKey, MetricMeta> = METRIC_LIST.reduce(
   {} as Record<MetricKey, MetricMeta>
 );
 
-export const TIERS: PercentileTier[] = ["top10", "top25", "top50", "top100"];
+// 전국 4년제 일반대학 약 200개교 기준 구간
+export const NATIONAL_TOTAL_UNIVERSITIES = 200;
+
+export const TIERS: PercentileTier[] = ["top5", "top10", "top20", "top25"];
 
 export const TIER_LABELS: Record<PercentileTier, string> = {
+  top5: "상위 5%",
   top10: "상위 10%",
+  top20: "상위 20%",
   top25: "상위 25%",
-  top50: "상위 50%",
-  top100: "상위 100%",
 };
 
 export const TIER_COLORS: Record<PercentileTier, string> = {
-  top10: "#1D4ED8", // Blue
-  top25: "#0F766E", // Teal
-  top50: "#D97706", // Amber
-  top100: "#64748B", // Slate
+  top5: "#1D4ED8", // Blue
+  top10: "#0F766E", // Teal
+  top20: "#D97706", // Amber
+  top25: "#64748B", // Slate
+};
+
+export const TIER_BG_COLORS: Record<PercentileTier, string> = {
+  top5: "#DBEAFE", // Soft Blue tint
+  top10: "#CCFBF1", // Soft Teal tint
+  top20: "#FEF3C7", // Soft Amber tint
+  top25: "#E2E8F0", // Soft Slate tint
 };
 
 export const TIER_BADGE_CLASSES: Record<PercentileTier, string> = {
-  top10: "bg-blue-50 text-blue-700 border-blue-200",
-  top25: "bg-teal-50 text-teal-700 border-teal-200",
-  top50: "bg-amber-50 text-amber-800 border-amber-200",
-  top100: "bg-slate-100 text-slate-700 border-slate-200",
+  top5: "bg-blue-50 text-blue-700 border-blue-200",
+  top10: "bg-teal-50 text-teal-700 border-teal-200",
+  top20: "bg-amber-50 text-amber-800 border-amber-200",
+  top25: "bg-slate-100 text-slate-700 border-slate-200",
 };

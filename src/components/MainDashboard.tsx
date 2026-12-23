@@ -10,7 +10,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ReferenceLine,
   ReferenceArea,
   Cell,
 } from "recharts";
@@ -28,6 +27,7 @@ import {
 import {
   TIERS,
   TIER_BADGE_CLASSES,
+  TIER_BG_COLORS,
   TIER_COLORS,
   TIER_LABELS,
   type MetricKey,
@@ -36,6 +36,7 @@ import {
   type University,
 } from "@/lib/types";
 import { REGIONS } from "@/lib/universities";
+import { CompactVoteButtons } from "@/components/CompactVoteButtons";
 
 interface MainDashboardProps {
   universities: University[];
@@ -96,7 +97,9 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
         >
           {TIER_LABELS[uni.tier]}
         </span>
-        <span className="text-[11px] text-slate-500">{uni.region}</span>
+        <span className="text-[11px] text-slate-500 tabular-nums">
+          전국 상위 {uni.nationalPercentile}% · {uni.region}
+        </span>
       </div>
       <div className="mt-2 space-y-1 border-t border-slate-100 pt-2 text-xs">
         <div className="flex items-center justify-between gap-6">
@@ -127,7 +130,7 @@ function ScatterTooltip({ active, payload }: CustomTooltipProps) {
   );
 }
 
-export function MainDashboard({ universities, averages }: MainDashboardProps) {
+export function MainDashboard({ universities }: MainDashboardProps) {
   const [tierFilter, setTierFilter] = useState<PercentileTier | "전체">("전체");
   const [regionFilter, setRegionFilter] = useState<RegionGroup | "전체">("전체");
   const [searchQuery, setSearchQuery] = useState("");
@@ -158,6 +161,27 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
     regionFilter !== "전체" ||
     searchQuery.trim() !== "";
 
+  const xMin = 64;
+  const xMax = 99;
+  const yMin = 64;
+  const yMax = 100;
+
+  // 각 그룹군(상위 %)이 차지하는 실제 그래프 배경 영역(bounding box + padding) 계산
+  const tierBounds = useMemo(() => {
+    const padX = 1.0;
+    const padY = 1.1;
+    // 낮은 구간부터 높은 구간 순으로 그려서 상위 그룹 강조가 위에 오도록 정렬
+    const order: PercentileTier[] = ["top25", "top20", "top10", "top5"];
+    return order.map((tier) => {
+      const members = universities.filter((u) => u.tier === tier);
+      const minX = Math.max(xMin, Math.min(...members.map((u) => u.inputScore)) - padX);
+      const maxX = Math.min(xMax, Math.max(...members.map((u) => u.inputScore)) + padX);
+      const minY = Math.max(yMin, Math.min(...members.map((u) => u.outputScore)) - padY);
+      const maxY = Math.min(yMax, Math.max(...members.map((u) => u.outputScore)) + padY);
+      return { tier, x1: minX, x2: maxX, y1: minY, y2: maxY };
+    });
+  }, [universities]);
+
   const tableRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const matched = universities.filter((u) => {
@@ -183,10 +207,10 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
 
   const tierCounts = useMemo(() => {
     const counts: Record<PercentileTier, number> = {
+      top5: 0,
       top10: 0,
+      top20: 0,
       top25: 0,
-      top50: 0,
-      top100: 0,
     };
     universities.forEach((u) => {
       counts[u.tier] += 1;
@@ -238,14 +262,6 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
     );
   };
 
-  const avgInput = Number(averages.inputScore.toFixed(1));
-  const avgOutput = Number(averages.outputScore.toFixed(1));
-
-  const xMin = 64;
-  const xMax = 99;
-  const yMin = 64;
-  const yMax = 100;
-
   const minCanvasWidth = Math.round(640 * (zoomPercent / 100));
 
   const uniA = selectedUnis[0];
@@ -253,11 +269,16 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
 
   return (
     <div className="space-y-5">
-      {/* 담백한 타이틀 + 상위 % 그룹 버튼 */}
+      {/* 담백한 타이틀 + 전국 200개교 기준 상위 % 그룹 버튼 */}
       <section className="space-y-3">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          대학 순위 비교
-        </h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            대학 순위 비교
+          </h1>
+          <span className="text-xs text-slate-500">
+            전국 4년제 200개교 기준 상위 %
+          </span>
+        </div>
 
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
@@ -298,16 +319,12 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
         </div>
       </section>
 
-      {/* 인풋-아웃풋 산점도 (전체 50개교 항상 유지 + 비선택 그룹 Dimming) */}
+      {/* 인풋-아웃풋 산점도 (기준선 제거, 그룹군 배경 음영 + Dimming) */}
       <section className="panel overflow-hidden" aria-label="인풋 아웃풋 산점도">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2 text-xs text-slate-600 tabular-nums sm:text-sm">
-            <span className="font-bold text-slate-900">인풋–아웃풋</span>
-            <span className="text-slate-300">|</span>
-            <span>
-              평균 {avgInput} / {avgOutput}
-            </span>
-          </div>
+          <span className="text-xs font-bold text-slate-900 sm:text-sm">
+            인풋–아웃풋
+          </span>
 
           <div className="flex items-center gap-1.5">
             <button
@@ -359,28 +376,48 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
           >
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart
-                margin={{ top: 28, right: 32, bottom: 32, left: 16 }}
+                margin={{ top: 24, right: 28, bottom: 32, left: 16 }}
               >
-                <ReferenceArea
-                  x1={avgInput}
-                  x2={xMax}
-                  y1={avgOutput}
-                  y2={yMax}
-                  fill="#eff6ff"
-                  fillOpacity={0.5}
-                  ifOverflow="hidden"
-                />
-                <ReferenceArea
-                  x1={xMin}
-                  x2={avgInput}
-                  y1={avgOutput}
-                  y2={yMax}
-                  fill="#f0fdfa"
-                  fillOpacity={0.45}
-                  ifOverflow="hidden"
-                />
-
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+
+                {/* 그룹군별 그래프 배경 음영 (선택 시 강조, 비선택 시 Dimming) */}
+                {tierBounds.map((box) => {
+                  const isFocused = tierFilter === box.tier;
+                  const isDimmedArea = tierFilter !== "전체" && !isFocused;
+
+                  return (
+                    <ReferenceArea
+                      key={box.tier}
+                      x1={box.x1}
+                      x2={box.x2}
+                      y1={box.y1}
+                      y2={box.y2}
+                      fill={TIER_BG_COLORS[box.tier]}
+                      fillOpacity={
+                        isFocused ? 0.55 : isDimmedArea ? 0.08 : 0.32
+                      }
+                      stroke={TIER_COLORS[box.tier]}
+                      strokeOpacity={
+                        isFocused ? 0.85 : isDimmedArea ? 0.08 : 0.35
+                      }
+                      strokeWidth={isFocused ? 1.8 : 1}
+                      strokeDasharray={isFocused ? undefined : "4 3"}
+                      ifOverflow="hidden"
+                      label={
+                        isDimmedArea
+                          ? undefined
+                          : {
+                              value: TIER_LABELS[box.tier],
+                              position: "insideTopLeft",
+                              fill: TIER_COLORS[box.tier],
+                              fontSize: isFocused ? 12 : 10.5,
+                              fontWeight: 700,
+                              offset: 6,
+                            }
+                      }
+                    />
+                  );
+                })}
 
                 <XAxis
                   type="number"
@@ -417,34 +454,6 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                   }}
                 />
 
-                {/* 가로·세로 평균 기준선 */}
-                <ReferenceLine
-                  x={avgInput}
-                  stroke="#334155"
-                  strokeWidth={1.5}
-                  strokeDasharray="6 4"
-                  label={{
-                    value: `${avgInput}`,
-                    position: "top",
-                    fill: "#334155",
-                    fontSize: 11,
-                    fontWeight: 600,
-                  }}
-                />
-                <ReferenceLine
-                  y={avgOutput}
-                  stroke="#334155"
-                  strokeWidth={1.5}
-                  strokeDasharray="6 4"
-                  label={{
-                    value: `${avgOutput}`,
-                    position: "insideTopRight",
-                    fill: "#334155",
-                    fontSize: 11,
-                    fontWeight: 600,
-                  }}
-                />
-
                 <Tooltip
                   cursor={{ strokeDasharray: "3 3", stroke: "#94a3b8" }}
                   content={<ScatterTooltip />}
@@ -469,7 +478,8 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     const selectedIdx = selectedSlugs.indexOf(payload.slug);
                     const isSelected = selectedIdx !== -1;
                     const highlighted = isHighlighted(payload);
-                    const dimmed = hasAnyHighlightFilter && !highlighted && !isSelected;
+                    const dimmed =
+                      hasAnyHighlightFilter && !highlighted && !isSelected;
 
                     const baseColor = TIER_COLORS[payload.tier];
                     const fillColor = dimmed ? "#94a3b8" : baseColor;
@@ -566,7 +576,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
           </div>
         </div>
 
-        {/* 그래프 2클릭 간편 비교 카드 */}
+        {/* 그래프 2클릭 간편 비교 카드 (따봉/안따봉 복원) */}
         <div className="border-t border-slate-200 bg-slate-50/80 p-4 sm:p-5">
           {selectedUnis.length === 0 && (
             <p className="py-1 text-center text-xs font-medium text-slate-500 sm:text-sm">
@@ -587,9 +597,8 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     ({TIER_LABELS[uniA.tier]} · #{uniA.rank})
                   </span>
                 </span>
-                <span className="text-xs text-slate-500">
-                  1곳 더 선택
-                </span>
+                <CompactVoteButtons slug={uniA.slug} universityName={uniA.name} />
+                <span className="text-xs text-slate-500">1곳 더 선택</span>
               </div>
               <button
                 type="button"
@@ -631,7 +640,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[11px] font-bold text-white">
                               {idx + 1}
                             </span>
@@ -645,7 +654,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                                 rankHigher ? "text-blue-700" : "text-slate-500"
                               }`}
                             >
-                              #{u.rank}
+                              #{u.rank} (상위 {u.nationalPercentile}%)
                             </span>
                           </div>
                           <h3 className="mt-1.5 text-lg font-bold text-slate-900">
@@ -701,6 +710,16 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                             {diff.toFixed(1)}
                           </span>
                         </div>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+                        <span className="text-[11px] font-medium text-slate-500">
+                          공감·비공감
+                        </span>
+                        <CompactVoteButtons
+                          slug={u.slug}
+                          universityName={u.name}
+                        />
                       </div>
                     </div>
                   );
@@ -760,7 +779,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                 <th className="w-12 px-4 py-3 text-center">비교</th>
@@ -774,7 +793,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                   </button>
                 </th>
                 <th className="px-4 py-3">대학명</th>
-                <th className="px-3 py-3">상위 %</th>
+                <th className="px-3 py-3">전국 상위 %</th>
                 <th className="px-3 py-3">지역</th>
                 <th className="px-3 py-3 text-right">
                   <button
@@ -812,6 +831,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     종합 {renderSortIcon("overallScore")}
                   </button>
                 </th>
+                <th className="px-3 py-3 text-center">공감</th>
                 <th className="px-4 py-3 text-center">상세</th>
               </tr>
             </thead>
@@ -879,6 +899,12 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
                     <td className="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">
                       {u.overallScore.toFixed(1)}
                     </td>
+                    <td className="px-3 py-3 text-center">
+                      <CompactVoteButtons
+                        slug={u.slug}
+                        universityName={u.name}
+                      />
+                    </td>
                     <td className="px-4 py-3 text-center">
                       <Link
                         href={`/univ/${u.slug}`}
@@ -894,7 +920,7 @@ export function MainDashboard({ universities, averages }: MainDashboardProps) {
               {tableRows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={11}
                     className="px-4 py-10 text-center text-sm text-slate-500"
                   >
                     검색 결과 없음

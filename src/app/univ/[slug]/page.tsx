@@ -213,7 +213,7 @@ export default async function UniversityDetailPage({ params }: PageProps) {
                     {m.label}
                   </span>
                   <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums">
-                    상위 {Math.max(1, 100 - pct + 1)}%
+                    전국 상위 {pct}%
                   </span>
                 </div>
                 <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">

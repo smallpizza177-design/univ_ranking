@@ -5,7 +5,7 @@ import type {
   University,
 } from "./types";
 
-type RawUniversity = Omit<University, "rank" | "tier">;
+type RawUniversity = Omit<University, "rank" | "tier" | "nationalPercentile">;
 
 const RAW_UNIVERSITIES: RawUniversity[] = [
   // 1 ~ 5 (상위 10%)
@@ -1214,23 +1214,25 @@ const RAW_UNIVERSITIES: RawUniversity[] = [
   },
 ];
 
-function computeTier(rank: number, total: number): PercentileTier {
-  const pct = (rank / total) * 100;
-  if (pct <= 10) return "top10";
-  if (pct <= 26) return "top25";
-  if (pct <= 50) return "top50";
-  return "top100";
+function computeTier(rank: number): PercentileTier {
+  const pct = (rank / 200) * 100;
+  if (pct <= 5) return "top5"; // 1~10위
+  if (pct <= 10) return "top10"; // 11~20위
+  if (pct <= 17.5) return "top20"; // 21~35위
+  return "top25"; // 36~50위
 }
 
-// overallScore 내림차순 정렬 후 rank 및 상위 % 그룹 부여
+// overallScore 내림차순 정렬 후 rank 및 전국 4년제(200개교 기준) 상위 % 그룹 부여
 export const UNIVERSITIES: University[] = [...RAW_UNIVERSITIES]
   .sort((a, b) => b.overallScore - a.overallScore)
-  .map((u, idx, arr) => {
+  .map((u, idx) => {
     const rank = idx + 1;
+    const nationalPercentile = Math.max(0.5, Math.round((rank / 200) * 1000) / 10);
     return {
       ...u,
       rank,
-      tier: computeTier(rank, arr.length),
+      nationalPercentile,
+      tier: computeTier(rank),
     };
   });
 
@@ -1290,8 +1292,9 @@ export function normalizeMetric(key: MetricKey, value: number): number {
 
 export function getPercentile(key: MetricKey, value: number): number {
   const isLowerBetter = key === "tuition";
-  const betterOrEqual = UNIVERSITIES.filter((u) =>
-    isLowerBetter ? u[key] >= value : u[key] <= value
-  ).length;
-  return Math.round((betterOrEqual / UNIVERSITIES.length) * 100);
+  const betterRank =
+    UNIVERSITIES.filter((u) =>
+      isLowerBetter ? u[key] < value : u[key] > value
+    ).length + 1;
+  return Math.max(0.5, Math.round((betterRank / 200) * 1000) / 10);
 }
