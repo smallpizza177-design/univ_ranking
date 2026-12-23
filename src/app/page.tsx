@@ -1,11 +1,15 @@
 import { INTERNATIONAL_UNIVERSITIES } from "@/data/international-universities";
 import { StudyKoreaEditorial } from "@/components/StudyKoreaEditorial";
+import { RootLanguageRedirect } from "@/components/RootLanguageRedirect";
 
 export default function HomePage() {
   return (
-    <StudyKoreaEditorial
-      universities={INTERNATIONAL_UNIVERSITIES}
-      lang="en"
-    />
+    <>
+      <RootLanguageRedirect />
+      <StudyKoreaEditorial
+        universities={INTERNATIONAL_UNIVERSITIES}
+        lang="en"
+      />
+    </>
   );
 }

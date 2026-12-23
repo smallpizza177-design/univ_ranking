@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const FX_API_URL = process.env.FX_API_URL || "https://open.er-api.com/v6/latest/KRW";
-const TARGET_CURRENCIES = ["USD", "VND", "CNY"];
+const TARGET_CURRENCIES = ["USD", "VND", "CNY", "UZS", "MNT", "NPR", "JPY"];
 const OUTPUT_PATH = path.resolve(process.cwd(), "src/data/fx-rates.json");
 
 function isValidPositiveRate(value) {

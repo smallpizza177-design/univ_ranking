@@ -69,20 +69,18 @@ const CAPITAL_CODES = new Set(["11", "23", "31"]);
 
 function formatMoney(krw: number, currency: CurrencyCode): string {
   const rate = fxRates.rates[currency];
-  const converted = krw * rate;
-  if (currency === "VND") {
-    return `${Math.round(converted).toLocaleString("en-US")} VND`;
-  }
-  if (currency === "CNY") {
-    return `¥${Math.round(converted).toLocaleString("en-US")}`;
-  }
-  return `$${Math.round(converted).toLocaleString("en-US")}`;
+  const converted = Math.round(krw * rate);
+  const formatted = converted.toLocaleString("en-US");
+  if (currency === "USD") return `$${formatted}`;
+  if (currency === "CNY" || currency === "JPY") return `¥${formatted}`;
+  return `${formatted} ${currency}`;
 }
 
 function formatCurrencyWithCode(krw: number, currency: CurrencyCode): string {
   if (currency === "USD") return `${formatMoney(krw, "USD")} USD`;
   if (currency === "CNY") return `${formatMoney(krw, "CNY")} CNY`;
-  return formatMoney(krw, "VND");
+  if (currency === "JPY") return `${formatMoney(krw, "JPY")} JPY`;
+  return formatMoney(krw, currency);
 }
 
 type PriorityType = "top" | "balanced" | "budget";
@@ -106,8 +104,14 @@ const BUDGET_TIERS: Array<{ id: BudgetTier; capKRW: number }> = [
 function formatBudgetShort(capKRW: number, currency: CurrencyCode): string {
   const rate = fxRates.rates[currency];
   const val = capKRW * rate;
-  if (currency === "VND") {
-    return `≤ ${Math.round(val / 1000000).toLocaleString("en-US")}M VND`;
+  if (currency === "VND" || currency === "UZS" || currency === "MNT") {
+    return `≤ ${Math.round(val / 1000000).toLocaleString("en-US")}M`;
+  }
+  if (currency === "NPR") {
+    return `≤ ${(val / 1000000).toFixed(1)}M`;
+  }
+  if (currency === "JPY") {
+    return `≤ ¥${(val / 1000000).toFixed(1)}M`;
   }
   if (currency === "CNY") {
     return `≤ ¥${Math.round(val / 1000).toLocaleString("en-US")}k`;

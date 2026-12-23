@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { INTERNATIONAL_UNIVERSITIES } from "@/data/international-universities";
 import {
+  LANGUAGE_OPTIONS,
   STUDY_DICTIONARIES,
   STUDY_LANGS,
   isStudyLang,
@@ -25,17 +26,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const dict = STUDY_DICTIONARIES[lang];
   const siteUrl = getSiteUrl();
+  const languagesMap = LANGUAGE_OPTIONS.reduce(
+    (acc, opt) => {
+      acc[opt.hrefLang] = `${siteUrl}/${opt.code}`;
+      return acc;
+    },
+    {} as Record<string, string>
+  );
 
   return {
     title: dict.metaTitle,
     description: dict.metaDescription,
     alternates: {
-      canonical: lang === "en" ? `${siteUrl}/en` : `${siteUrl}/${lang}`,
-      languages: {
-        en: `${siteUrl}/en`,
-        vi: `${siteUrl}/vi`,
-        "zh-CN": `${siteUrl}/zh`,
-      },
+      canonical: `${siteUrl}/${lang}`,
+      languages: languagesMap,
     },
     openGraph: {
       title: dict.metaTitle,
