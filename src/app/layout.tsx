@@ -9,17 +9,18 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "대학 순위 비교 | univ-ranking",
-    template: "%s | univ-ranking",
+    default: "Studying in Korea — 50 Universities",
+    template: "%s",
   },
-  description: "국내 주요 50개 대학 인풋·아웃풋 순위 비교.",
+  description:
+    "50 Korean universities — tuition, location, cost estimate, and official links.",
   openGraph: {
     type: "website",
-    locale: "ko_KR",
     url: siteUrl,
-    siteName: "univ-ranking",
-    title: "대학 순위 비교 | univ-ranking",
-    description: "국내 주요 50개 대학 인풋·아웃풋 순위 비교.",
+    siteName: "Studying in Korea",
+    title: "Studying in Korea — 50 Universities",
+    description:
+      "50 Korean universities — tuition, location, cost estimate, and official links.",
   },
   verification: {
     google: "3jE5jwQEqqzQGsrusQXHGYL60blR6IKqaQChRGixWfE",
@@ -35,7 +36,7 @@ export default function RootLayout({
     <html lang="ko">
       <body className="flex min-h-screen flex-col antialiased">
         <SiteHeader />
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-5 py-8 sm:px-8">
           {children}
         </main>
         <SiteFooter />

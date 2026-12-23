@@ -6,7 +6,7 @@ import {
   STUDY_LANGS,
   isStudyLang,
 } from "@/data/study-korea-i18n";
-import { StudyKoreaHub } from "@/components/StudyKoreaHub";
+import { StudyKoreaEditorial } from "@/components/StudyKoreaEditorial";
 import { getSiteUrl } from "@/lib/site";
 
 interface PageProps {
@@ -21,21 +21,18 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang } = await params;
-  if (!isStudyLang(lang)) {
-    return {};
-  }
+  if (!isStudyLang(lang)) return {};
+
   const dict = STUDY_DICTIONARIES[lang];
   const siteUrl = getSiteUrl();
 
   return {
-    title: {
-      absolute: dict.metaTitle,
-    },
+    title: dict.metaTitle,
     description: dict.metaDescription,
     alternates: {
-      canonical: `${siteUrl}/${lang}`,
+      canonical: lang === "ko" ? `${siteUrl}/` : `${siteUrl}/${lang}`,
       languages: {
-        ko: `${siteUrl}/`,
+        ko: `${siteUrl}/ko`,
         en: `${siteUrl}/en`,
         vi: `${siteUrl}/vi`,
         "zh-CN": `${siteUrl}/zh`,
@@ -58,7 +55,7 @@ export default async function StudyKoreaLangPage({ params }: PageProps) {
   }
 
   return (
-    <StudyKoreaHub
+    <StudyKoreaEditorial
       universities={INTERNATIONAL_UNIVERSITIES}
       lang={lang}
     />
