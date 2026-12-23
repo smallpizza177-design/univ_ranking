@@ -36,7 +36,6 @@ import {
   type University,
 } from "@/lib/types";
 import { REGIONS } from "@/lib/universities";
-import { CompactVoteButtons } from "@/components/CompactVoteButtons";
 
 interface MainDashboardProps {
   universities: University[];
@@ -680,7 +679,7 @@ export function MainDashboard({ universities }: MainDashboardProps) {
           </div>
         </div>
 
-        {/* 그래프 2클릭 간편 비교 카드 (따봉/안따봉 복원) */}
+        {/* 그래프 2클릭 간편 비교 카드 */}
         <div className="border-t border-slate-200 bg-slate-50/80 p-4 sm:p-5">
           {selectedUnis.length === 0 && (
             <p className="py-1 text-center text-xs font-medium text-slate-500 sm:text-sm">
@@ -701,7 +700,6 @@ export function MainDashboard({ universities }: MainDashboardProps) {
                     ({TIER_LABELS[uniA.tier]} · #{uniA.rank})
                   </span>
                 </span>
-                <CompactVoteButtons slug={uniA.slug} universityName={uniA.name} />
                 <span className="text-xs text-slate-500">1곳 더 선택</span>
               </div>
               <button
@@ -815,16 +813,6 @@ export function MainDashboard({ universities }: MainDashboardProps) {
                           </span>
                         </div>
                       </div>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
-                        <span className="text-[11px] font-medium text-slate-500">
-                          공감·비공감
-                        </span>
-                        <CompactVoteButtons
-                          slug={u.slug}
-                          universityName={u.name}
-                        />
-                      </div>
                     </div>
                   );
                 })}
@@ -935,7 +923,6 @@ export function MainDashboard({ universities }: MainDashboardProps) {
                     종합 {renderSortIcon("overallScore")}
                   </button>
                 </th>
-                <th className="px-3 py-3 text-center">공감</th>
                 <th className="px-4 py-3 text-center">상세</th>
               </tr>
             </thead>
@@ -1003,12 +990,6 @@ export function MainDashboard({ universities }: MainDashboardProps) {
                     <td className="px-3 py-3 text-right font-bold text-slate-900 tabular-nums">
                       {u.overallScore.toFixed(1)}
                     </td>
-                    <td className="px-3 py-3 text-center">
-                      <CompactVoteButtons
-                        slug={u.slug}
-                        universityName={u.name}
-                      />
-                    </td>
                     <td className="px-4 py-3 text-center">
                       <Link
                         href={`/univ/${u.slug}`}
@@ -1024,7 +1005,7 @@ export function MainDashboard({ universities }: MainDashboardProps) {
               {tableRows.length === 0 && (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={10}
                     className="px-4 py-10 text-center text-sm text-slate-500"
                   >
                     검색 결과 없음

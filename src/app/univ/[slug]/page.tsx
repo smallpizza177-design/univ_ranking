@@ -16,13 +16,11 @@ import {
   getUniversityBySlug,
   normalizeMetric,
 } from "@/lib/universities";
-import { getVotes } from "@/lib/vote-store";
 import {
   UniversityCharts,
   type DiffBarDatum,
   type RadarDatum,
 } from "@/components/UniversityCharts";
-import { VoteWidget } from "@/components/VoteWidget";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -61,7 +59,6 @@ export default async function UniversityDetailPage({ params }: PageProps) {
   }
 
   const averages = getAllAverages();
-  const initialVotes = getVotes(uni.slug);
   const outInDiff = uni.outputScore - uni.inputScore;
 
   const radarData: RadarDatum[] = RADAR_KEYS.map((key) => {
@@ -239,14 +236,6 @@ export default async function UniversityDetailPage({ params }: PageProps) {
           })}
         </div>
       </section>
-
-      {/* 투표 위젯 */}
-      <VoteWidget
-        slug={uni.slug}
-        universityName={uni.name}
-        initialUp={initialVotes.up}
-        initialDown={initialVotes.down}
-      />
     </div>
   );
 }
