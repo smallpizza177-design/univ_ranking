@@ -2,7 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { ExternalLink, RotateCcw, Search } from "lucide-react";
-import type { InternationalUniversityRecord } from "@/data/international-universities";
+import {
+  PUBLIC_DATA_SOURCE,
+  type InternationalUniversityRecord,
+} from "@/data/international-universities";
 import {
   STUDY_DICTIONARIES,
   type EstablishmentType,
@@ -343,6 +346,30 @@ export function StudyKoreaHub({ universities, lang }: StudyKoreaHubProps) {
             </table>
           </div>
         </section>
+
+        {/* Public data attribution slot */}
+        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E0D5] pt-4 text-[11px] text-[#6B706C]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-semibold text-[#4A504C]">
+              {PUBLIC_DATA_SOURCE.agency}
+            </span>
+            <span>·</span>
+            <span>{PUBLIC_DATA_SOURCE.license}</span>
+            <span>·</span>
+            <span className="tabular-nums">
+              Ref Year: {PUBLIC_DATA_SOURCE.referenceYear ?? "TBD"}
+            </span>
+          </div>
+          <a
+            href={PUBLIC_DATA_SOURCE.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-[#2B4C7E] hover:underline"
+          >
+            {PUBLIC_DATA_SOURCE.url}
+            <ExternalLink className="h-2.5 w-2.5" />
+          </a>
+        </footer>
       </div>
     </div>
   );

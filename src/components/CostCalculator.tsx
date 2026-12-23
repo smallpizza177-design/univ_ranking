@@ -225,9 +225,12 @@ export function CostCalculator({
             </div>
           </div>
 
-          <p className="border-t border-[#E5E0D5] pt-2 text-[11px] text-[#6B706C]">
-            {dict.calculator.fxNote(fxRates.updatedAt)}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E0D5] pt-2 text-[11px] text-[#6B706C]">
+            <span>{dict.calculator.fxNote(fxRates.updatedAt)}</span>
+            <span className="font-medium text-[#4A504C] tabular-nums">
+              Updated: {fxRates.updatedAt}
+            </span>
+          </div>
         </div>
       </div>
     </div>

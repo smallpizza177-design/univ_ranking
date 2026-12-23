@@ -1,6 +1,37 @@
 import { UNIVERSITIES } from "@/lib/universities";
 import type { University } from "@/lib/types";
 import type { EstablishmentType, StudyRegion } from "./study-korea-i18n";
+import publicDataRaw from "./univ-public-data.json";
+
+interface PublicUnivRecord {
+  annualTuitionKRW?: number | null;
+  internationalStudents?: number | null;
+  dormitoryCapacityRate?: number | null;
+  dormitoryFeeMonthlyKRW?: number | null;
+  dormitoryInfo?: string | null;
+  referenceYear?: string | null;
+}
+
+interface PublicDataFile {
+  updatedAt: string | null;
+  referenceYear: string | null;
+  source: {
+    agency: string;
+    license: string;
+    url: string;
+  };
+  records: Record<string, PublicUnivRecord>;
+}
+
+const publicData = publicDataRaw as PublicDataFile;
+
+export const PUBLIC_DATA_SOURCE = {
+  updatedAt: publicData.updatedAt,
+  referenceYear: publicData.referenceYear,
+  agency: publicData.source.agency,
+  license: publicData.source.license,
+  url: publicData.source.url,
+};
 
 /**
  * International hub schema separated from core ranking dataset so it can later be
@@ -16,7 +47,7 @@ export interface InternationalUniversityRecord {
   establishment: EstablishmentType;
   lat: number;
   lng: number;
-  annualTuitionKRW: number; // Reference estimate derived from static sample data (만원 * 10,000)
+  annualTuitionKRW: number; // Public API value if present, else static reference estimate (만원 * 10,000)
   websiteUrl: string;
   admissionsUrl: string; // Official admissions / international office search link
   scholarshipUrl: string; // Official scholarship search link
@@ -114,6 +145,22 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
       ? `https://www.google.com/search?q=${encodeURIComponent(`site:${host} international scholarship OR 장학금`)}`
       : u.website;
 
+    const pub = publicData.records?.[u.name];
+    const resolvedTuition =
+      typeof pub?.annualTuitionKRW === "number" && pub.annualTuitionKRW > 0
+        ? pub.annualTuitionKRW
+        : u.tuition * 10000;
+    const resolvedIntlStudents =
+      typeof pub?.internationalStudents === "number"
+        ? pub.internationalStudents
+        : null;
+    const resolvedDormitoryInfo =
+      typeof pub?.dormitoryInfo === "string" && pub.dormitoryInfo.trim().length > 0
+        ? pub.dormitoryInfo
+        : typeof pub?.dormitoryCapacityRate === "number"
+        ? `${pub.dormitoryCapacityRate}%`
+        : null;
+
     return {
       slug: u.slug,
       nameKo: u.name,
@@ -123,12 +170,12 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
       establishment: geo.establishment,
       lat: geo.lat,
       lng: geo.lng,
-      annualTuitionKRW: u.tuition * 10000,
+      annualTuitionKRW: resolvedTuition,
       websiteUrl: u.website,
       admissionsUrl,
       scholarshipUrl,
-      internationalStudents: null,
-      dormitoryInfo: null,
+      internationalStudents: resolvedIntlStudents,
+      dormitoryInfo: resolvedDormitoryInfo,
       rank: u.rank,
     };
   });
