@@ -10,7 +10,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ReferenceArea,
+  Customized,
   Cell,
 } from "recharts";
 import {
@@ -166,21 +166,157 @@ export function MainDashboard({ universities }: MainDashboardProps) {
   const yMin = 64;
   const yMax = 100;
 
-  // 각 그룹군(상위 %)이 차지하는 실제 그래프 배경 영역(bounding box + padding) 계산
-  const tierBounds = useMemo(() => {
-    const padX = 1.0;
-    const padY = 1.1;
-    // 낮은 구간부터 높은 구간 순으로 그려서 상위 그룹 강조가 위에 오도록 정렬
-    const order: PercentileTier[] = ["top25", "top20", "top10", "top5"];
-    return order.map((tier) => {
-      const members = universities.filter((u) => u.tier === tier);
-      const minX = Math.max(xMin, Math.min(...members.map((u) => u.inputScore)) - padX);
-      const maxX = Math.min(xMax, Math.max(...members.map((u) => u.inputScore)) + padX);
-      const minY = Math.max(yMin, Math.min(...members.map((u) => u.outputScore)) - padY);
-      const maxY = Math.min(yMax, Math.max(...members.map((u) => u.outputScore)) + padY);
-      return { tier, x1: minX, x2: maxX, y1: minY, y2: maxY };
-    });
-  }, [universities]);
+  // 우상단(높은 인풋·아웃풋)부터 바깥쪽으로 감싸는 겹치지 않는 직각(ㄴ자) 경계값
+  const renderSteppedBands = (chartProps: Record<string, unknown>) => {
+    const xAxisMap = chartProps.xAxisMap as
+      | Record<string, { scale?: (v: number) => number }>
+      | undefined;
+    const yAxisMap = chartProps.yAxisMap as
+      | Record<string, { scale?: (v: number) => number }>
+      | undefined;
+    const xScale = xAxisMap ? Object.values(xAxisMap)[0]?.scale : undefined;
+    const yScale = yAxisMap ? Object.values(yAxisMap)[0]?.scale : undefined;
+    if (!xScale || !yScale) return null;
+
+    const L = xScale(xMin);
+    const R = xScale(xMax);
+    const T = yScale(yMax);
+    const B = yScale(yMin);
+
+    const x1 = xScale(82.5);
+    const y1 = yScale(84.5);
+    const x2 = xScale(76.0);
+    const y2 = yScale(76.0);
+    const x3 = xScale(70.8);
+    const y3 = yScale(72.2);
+
+    const pts = (coords: Array<[number, number]>) =>
+      coords.map(([x, y]) => `${x},${y}`).join(" ");
+
+    const bands: Array<{
+      tier: PercentileTier;
+      points: string;
+      borderLine?: string;
+      labelX: number;
+      labelY: number;
+      labelAnchor: "start" | "end";
+    }> = [
+      {
+        tier: "top25",
+        points: pts([
+          [L, T],
+          [x3, T],
+          [x3, y3],
+          [R, y3],
+          [R, B],
+          [L, B],
+        ]),
+        labelX: L + 8,
+        labelY: B - 8,
+        labelAnchor: "start",
+      },
+      {
+        tier: "top20",
+        points: pts([
+          [x3, T],
+          [x2, T],
+          [x2, y2],
+          [R, y2],
+          [R, y3],
+          [x3, y3],
+        ]),
+        borderLine: pts([
+          [x3, T],
+          [x3, y3],
+          [R, y3],
+        ]),
+        labelX: R - 8,
+        labelY: y3 - 7,
+        labelAnchor: "end",
+      },
+      {
+        tier: "top10",
+        points: pts([
+          [x2, T],
+          [x1, T],
+          [x1, y1],
+          [R, y1],
+          [R, y2],
+          [x2, y2],
+        ]),
+        borderLine: pts([
+          [x2, T],
+          [x2, y2],
+          [R, y2],
+        ]),
+        labelX: R - 8,
+        labelY: y2 - 7,
+        labelAnchor: "end",
+      },
+      {
+        tier: "top5",
+        points: pts([
+          [x1, T],
+          [R, T],
+          [R, y1],
+          [x1, y1],
+        ]),
+        borderLine: pts([
+          [x1, T],
+          [x1, y1],
+          [R, y1],
+        ]),
+        labelX: R - 8,
+        labelY: T + 15,
+        labelAnchor: "end",
+      },
+    ];
+
+    return (
+      <g className="pointer-events-none select-none" aria-hidden="true">
+        {bands.map((band) => {
+          const isFocused = tierFilter === band.tier;
+          const isDimmed = tierFilter !== "전체" && !isFocused;
+          const fillOpacity = isFocused ? 0.78 : isDimmed ? 0.14 : 0.44;
+          const strokeOpacity = isFocused ? 0.85 : isDimmed ? 0.18 : 0.42;
+
+          return (
+            <g key={band.tier}>
+              <polygon
+                points={band.points}
+                fill={TIER_BG_COLORS[band.tier]}
+                fillOpacity={fillOpacity}
+                style={{ transition: "fill-opacity 200ms ease" }}
+              />
+              {band.borderLine && (
+                <polyline
+                  points={band.borderLine}
+                  fill="none"
+                  stroke={TIER_COLORS[band.tier]}
+                  strokeWidth={isFocused ? 1.5 : 1}
+                  strokeOpacity={strokeOpacity}
+                  style={{ transition: "stroke-opacity 200ms ease" }}
+                />
+              )}
+              {!isDimmed && (
+                <text
+                  x={band.labelX}
+                  y={band.labelY}
+                  textAnchor={band.labelAnchor}
+                  fill={TIER_COLORS[band.tier]}
+                  fontSize={isFocused ? 11.5 : 10.5}
+                  fontWeight={700}
+                  fillOpacity={isFocused ? 1 : 0.8}
+                >
+                  {TIER_LABELS[band.tier]}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    );
+  };
 
   const tableRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -378,46 +514,14 @@ export function MainDashboard({ universities }: MainDashboardProps) {
               <ScatterChart
                 margin={{ top: 24, right: 28, bottom: 32, left: 16 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                {/* 겹치지 않는 계단식(ㄴ자) 배경 레이어 — 격자선 아래 배치 */}
+                <Customized component={renderSteppedBands} />
 
-                {/* 그룹군별 그래프 배경 음영 (선택 시 강조, 비선택 시 Dimming) */}
-                {tierBounds.map((box) => {
-                  const isFocused = tierFilter === box.tier;
-                  const isDimmedArea = tierFilter !== "전체" && !isFocused;
-
-                  return (
-                    <ReferenceArea
-                      key={box.tier}
-                      x1={box.x1}
-                      x2={box.x2}
-                      y1={box.y1}
-                      y2={box.y2}
-                      fill={TIER_BG_COLORS[box.tier]}
-                      fillOpacity={
-                        isFocused ? 0.55 : isDimmedArea ? 0.08 : 0.32
-                      }
-                      stroke={TIER_COLORS[box.tier]}
-                      strokeOpacity={
-                        isFocused ? 0.85 : isDimmedArea ? 0.08 : 0.35
-                      }
-                      strokeWidth={isFocused ? 1.8 : 1}
-                      strokeDasharray={isFocused ? undefined : "4 3"}
-                      ifOverflow="hidden"
-                      label={
-                        isDimmedArea
-                          ? undefined
-                          : {
-                              value: TIER_LABELS[box.tier],
-                              position: "insideTopLeft",
-                              fill: TIER_COLORS[box.tier],
-                              fontSize: isFocused ? 12 : 10.5,
-                              fontWeight: 700,
-                              offset: 6,
-                            }
-                      }
-                    />
-                  );
-                })}
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#94a3b8"
+                  strokeOpacity={0.35}
+                />
 
                 <XAxis
                   type="number"
