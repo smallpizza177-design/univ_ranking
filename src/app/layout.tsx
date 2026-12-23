@@ -23,6 +23,9 @@ export const metadata: Metadata = {
     description:
       "산점도(X/Y축 선택), 필터·정렬 테이블, 대학별 평균 대비 차트 및 1:1 비교 리포트.",
   },
+  verification: {
+    google: "3jE5jwQEqqzQGsrusQXHGYL60blR6IKqaQChRGixWfE",
+  },
 };
 
 export default function RootLayout({
