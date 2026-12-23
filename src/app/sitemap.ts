@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site";
-import { POPULAR_COMPARE_PAIRS, UNIVERSITIES } from "@/lib/universities";
+import { UNIVERSITIES } from "@/lib/universities";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = getSiteUrl();
@@ -22,12 +22,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  const compareRoutes: MetadataRoute.Sitemap = POPULAR_COMPARE_PAIRS.map((p) => ({
-    url: `${baseUrl}/compare/${p.pairSlug}`,
-    lastModified: now,
-    changeFrequency: "monthly",
-    priority: 0.7,
-  }));
-
-  return [...staticRoutes, ...universityRoutes, ...compareRoutes];
+  return [...staticRoutes, ...universityRoutes];
 }
