@@ -1,0 +1,10 @@
+{
+  "base": "KRW",
+  "updatedAt": "2026-12-23",
+  "note": "Temporary fixed reference exchange rates for client-side estimation. Replace via scheduled job or API later.",
+  "rates": {
+    "USD": 0.00072,
+    "VND": 18.2,
+    "CNY": 0.0052
+  }
+}

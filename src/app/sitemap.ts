@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getSiteUrl } from "@/lib/site";
+import { STUDY_LANGS } from "@/data/study-korea-i18n";
 import { UNIVERSITIES } from "@/lib/universities";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -13,6 +14,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1,
     },
+    ...STUDY_LANGS.map((lang) => ({
+      url: `${baseUrl}/${lang}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.9,
+    })),
   ];
 
   const universityRoutes: MetadataRoute.Sitemap = UNIVERSITIES.map((u) => ({
