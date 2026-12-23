@@ -38,12 +38,20 @@ export interface StudyDictionary {
   calculator: {
     title: string;
     subtitle: string;
+    formulaText: string;
+    presetLabel: string;
+    presetDorm: string;
+    presetSeoulStudio: string;
+    presetRegionalStudio: string;
+    presetNotice: string;
+    durationLabel: string;
+    duration10: string;
+    duration12: string;
     selectUniversity: string;
     customInputOption: string;
     annualTuition: string;
     monthlyHousing: string;
     monthlyLiving: string;
-    monthsPerYear: string;
     estimatedTotal: string;
     krwUnit: string;
     breakdownTuition: string;
@@ -63,8 +71,6 @@ export interface StudyDictionary {
     colLinks: string;
     pendingData: string;
     officialSite: string;
-    admissions: string;
-    scholarship: string;
     selectForCalc: string;
     selectedBadge: string;
     emptyResult: string;
@@ -80,12 +86,12 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     currencyLabel: "USD",
     metaTitle: "Studying in Korea | University Hub & Cost Calculator",
     metaDescription:
-      "Explore 50 major Korean universities on an interactive map, estimate annual study costs in KRW & USD, and access official admissions and scholarship portals.",
+      "Explore 50 major Korean universities on a real province map, estimate annual study costs in KRW & USD, and access direct official university websites.",
     heroTitle: "Studying in Korea",
     heroSubtitle:
-      "A calm, structured guide to 50 major Korean universities—map overview, annual cost estimator, and official admissions links.",
+      "50 major Korean universities with a real province map, transparent cost estimator, and direct official links.",
     dataNotice:
-      "Note: Tuition figures are reference estimates from static sample data. Unverified fields (international enrollment, dormitory capacity, TOPIK/scholarship details) are left blank until linked to official open APIs.",
+      "Tuition figures are reference estimates from static sample data. Unverified fields (international enrollment, dormitory capacity) remain blank until linked to official open APIs.",
     filters: {
       regionLabel: "Region",
       typeLabel: "Type",
@@ -109,37 +115,42 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
       tuitionUnit: "/ yr",
     },
     calculator: {
-      title: "Annual Cost Calculator",
-      subtitle: "Estimate total yearly study expenses in KRW and USD.",
+      title: "Study Cost Calculator",
+      subtitle: "Estimate total study expenses in KRW and USD.",
+      formulaText: "Formula: Tuition + (Monthly Housing + Monthly Living) × Months",
+      presetLabel: "Living Presets",
+      presetDorm: "Dormitory",
+      presetSeoulStudio: "Off-campus (Seoul)",
+      presetRegionalStudio: "Off-campus (Regional)",
+      presetNotice: "Preset values are reference estimates, not official statistics.",
+      durationLabel: "Stay Duration",
+      duration10: "10 mo (Academic yr)",
+      duration12: "12 mo (Full yr)",
       selectUniversity: "University",
       customInputOption: "Custom input",
       annualTuition: "Annual Tuition (KRW)",
-      monthlyHousing: "Housing / Dormitory (KRW / mo)",
-      monthlyLiving: "Living Expenses (KRW / mo)",
-      monthsPerYear: "Living Months / yr",
-      estimatedTotal: "Estimated Annual Total",
+      monthlyHousing: "Monthly Housing (KRW)",
+      monthlyLiving: "Monthly Living (KRW)",
+      estimatedTotal: "Estimated Total",
       krwUnit: "KRW",
       breakdownTuition: "Tuition",
       breakdownHousing: "Housing",
       breakdownLiving: "Living",
-      fxNote: (updatedAt) =>
-        `Converted using temporary reference FX rate (updated ${updatedAt}).`,
+      fxNote: (updatedAt) => `Reference FX rate (${updatedAt})`,
     },
     directory: {
       title: "University Directory",
       subtitle:
-        "Official links for admissions, scholarships, and language programs are provided instead of fabricated figures.",
+        "Direct links go straight to each university's official website. Unverified fields are never fabricated.",
       colUniversity: "University",
       colRegion: "Region",
       colType: "Type",
       colTuition: "Ref. Tuition",
       colIntlStudents: "Intl. Students",
       colDormitory: "Dormitory",
-      colLinks: "Official Links",
+      colLinks: "Official Link",
       pendingData: "Pending data",
-      officialSite: "Website",
-      admissions: "Admissions",
-      scholarship: "Scholarships",
+      officialSite: "Official Website",
       selectForCalc: "Estimate",
       selectedBadge: "Selected",
       emptyResult: "No universities match the current filters.",
@@ -153,12 +164,12 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     currencyLabel: "VND",
     metaTitle: "Studying in Korea | Tra cứu Đại học & Chi phí Du học",
     metaDescription:
-      "Khám phá 50 trường đại học tiêu biểu tại Hàn Quốc trên bản đồ, ước tính chi phí du học hằng năm bằng KRW & VND và truy cập cổng tuyển sinh chính thức.",
+      "Khám phá 50 trường đại học Hàn Quốc trên bản đồ ranh giới tỉnh chính xác, ước tính chi phí KRW & VND và truy cập trực tiếp trang chủ chính thức.",
     heroTitle: "Studying in Korea",
     heroSubtitle:
-      "Cẩm nang tối giản về 50 trường đại học Hàn Quốc: bản đồ vị trí, công cụ tính chi phí hằng năm và liên kết tuyển sinh chính thức.",
+      "50 trường đại học tiêu biểu tại Hàn Quốc: bản đồ ranh giới thật, bảng tính chi phí minh bạch và liên kết trang chủ chính thức.",
     dataNotice:
-      "Lưu ý: Học phí là số liệu mẫu tham khảo. Các mục chưa có dữ liệu chính thức (số du học sinh, ký túc xá, điều kiện TOPIK/học bổng) được để trống và sẽ cập nhật qua OpenAPI công khai.",
+      "Học phí là số liệu mẫu tham khảo. Các mục chưa có dữ liệu chính thức (số du học sinh, ký túc xá) được để trống đến khi kết nối OpenAPI công khai.",
     filters: {
       regionLabel: "Khu vực",
       typeLabel: "Loại hình",
@@ -182,26 +193,33 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
       tuitionUnit: "/ năm",
     },
     calculator: {
-      title: "Công cụ tính chi phí năm",
-      subtitle: "Ước tính tổng chi phí du học một năm bằng KRW và VND.",
+      title: "Công cụ tính chi phí",
+      subtitle: "Ước tính tổng chi phí du học bằng KRW và VND.",
+      formulaText: "Công thức: Học phí + (Nhà ở/tháng + Sinh hoạt/tháng) × Số tháng",
+      presetLabel: "Mức gợi ý",
+      presetDorm: "Ký túc xá",
+      presetSeoulStudio: "Thuê ngoài (Seoul)",
+      presetRegionalStudio: "Thuê ngoài (Tỉnh)",
+      presetNotice: "Các mức gợi ý chỉ mang tính tham khảo, không phải thống kê chính thức.",
+      durationLabel: "Thời gian lưu trú",
+      duration10: "10 tháng (Học kỳ)",
+      duration12: "12 tháng (Cả năm)",
       selectUniversity: "Trường đại học",
       customInputOption: "Tự nhập",
       annualTuition: "Học phí năm (KRW)",
-      monthlyHousing: "Ký túc xá / Nhà ở (KRW / tháng)",
-      monthlyLiving: "Sinh hoạt phí (KRW / tháng)",
-      monthsPerYear: "Số tháng sinh hoạt / năm",
-      estimatedTotal: "Tổng chi phí dự kiến / năm",
+      monthlyHousing: "Nhà ở / tháng (KRW)",
+      monthlyLiving: "Sinh hoạt / tháng (KRW)",
+      estimatedTotal: "Tổng chi phí dự kiến",
       krwUnit: "KRW",
       breakdownTuition: "Học phí",
       breakdownHousing: "Nhà ở",
       breakdownLiving: "Sinh hoạt",
-      fxNote: (updatedAt) =>
-        `Quy đổi theo tỷ giá tham khảo tạm thời (cập nhật ${updatedAt}).`,
+      fxNote: (updatedAt) => `Tỷ giá tham khảo (${updatedAt})`,
     },
     directory: {
       title: "Danh sách Trường đại học",
       subtitle:
-        "Thông tin tuyển sinh, học bổng và tiếng Hàn được dẫn trực tiếp tới trang chính thức thay vì tự tạo số liệu.",
+        "Chỉ dẫn trực tiếp tới trang chủ chính thức của từng trường. Không tự tạo số liệu.",
       colUniversity: "Trường",
       colRegion: "Khu vực",
       colType: "Loại hình",
@@ -211,8 +229,6 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
       colLinks: "Trang chính thức",
       pendingData: "Chờ dữ liệu",
       officialSite: "Trang chủ",
-      admissions: "Tuyển sinh",
-      scholarship: "Học bổng",
       selectForCalc: "Tính phí",
       selectedBadge: "Đang chọn",
       emptyResult: "Không tìm thấy trường phù hợp.",
@@ -226,12 +242,12 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
     currencyLabel: "CNY",
     metaTitle: "Studying in Korea | 韩国大学信息与留学费用测算",
     metaDescription:
-      "在韩国地图上浏览50所主要大学，使用KRW与CNY双币种测算年度留学费用，并直达各校官方招生与奖学金查询入口。",
+      "基于真实省市边界地图浏览50所韩国主要大学，使用KRW与CNY双币种透明测算留学费用，并直达各校官网。",
     heroTitle: "Studying in Korea",
     heroSubtitle:
-      "面向国际学生的韩国50所主要大学指南：地图分布、年度费用测算与官方招生入口。",
+      "面向国际学生的韩国50所主要大学指南：真实边界地图、透明费用测算与官网直达链接。",
     dataNotice:
-      "说明：学费为静态参考估算值；尚未接入官方公开数据的项目（留学生人数、宿舍容量、TOPIK与奖学金细则）均标注为待接入，不作虚构。",
+      "学费为静态参考估算值；尚未接入官方公开数据的项目（留学生人数、宿舍信息）均标注为待接入，不作虚构。",
     filters: {
       regionLabel: "地区",
       typeLabel: "办学性质",
@@ -255,37 +271,41 @@ export const STUDY_DICTIONARIES: Record<StudyLang, StudyDictionary> = {
       tuitionUnit: "/ 年",
     },
     calculator: {
-      title: "年度费用测算器",
-      subtitle: "按 KRW 与 CNY 同步估算全年留学支出。",
+      title: "留学费用测算器",
+      subtitle: "按 KRW 与 CNY 同步估算总支出。",
+      formulaText: "计算公式：学费 + (月住宿费 + 月生活费) × 居住月数",
+      presetLabel: "住宿预设",
+      presetDorm: "宿舍",
+      presetSeoulStudio: "租房(首尔)",
+      presetRegionalStudio: "租房(地方)",
+      presetNotice: "预设数值仅为参考估算，非官方统计数据。",
+      durationLabel: "居住月数",
+      duration10: "10个月 (学年)",
+      duration12: "12个月 (全年)",
       selectUniversity: "选择大学",
       customInputOption: "自定义输入",
       annualTuition: "年学费 (KRW)",
-      monthlyHousing: "宿舍 / 住宿费 (KRW / 月)",
-      monthlyLiving: "生活费 (KRW / 月)",
-      monthsPerYear: "全年生活月数",
-      estimatedTotal: "预计年度总费用",
+      monthlyHousing: "月住宿费 (KRW)",
+      monthlyLiving: "月生活费 (KRW)",
+      estimatedTotal: "预计总费用",
       krwUnit: "KRW",
       breakdownTuition: "学费",
       breakdownHousing: "住宿",
       breakdownLiving: "生活费",
-      fxNote: (updatedAt) =>
-        `按临时参考汇率换算（更新于 ${updatedAt}）。`,
+      fxNote: (updatedAt) => `参考汇率 (${updatedAt})`,
     },
     directory: {
       title: "大学一览",
-      subtitle:
-        "招生条件（TOPIK等）、奖学金及语学堂细则均通过官方链接查阅，不虚构数字。",
+      subtitle: "仅提供各大学官网直达链接，不虚构招生细则或未验证数字。",
       colUniversity: "大学",
       colRegion: "地区",
       colType: "性质",
       colTuition: "参考学费",
       colIntlStudents: "留学生数",
       colDormitory: "宿舍信息",
-      colLinks: "官方入口",
+      colLinks: "官方链接",
       pendingData: "数据待接入",
-      officialSite: "官网",
-      admissions: "招生信息",
-      scholarship: "奖学金",
+      officialSite: "官方网站",
       selectForCalc: "测算",
       selectedBadge: "已选",
       emptyResult: "没有符合筛选条件的大学。",

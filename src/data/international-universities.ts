@@ -48,9 +48,7 @@ export interface InternationalUniversityRecord {
   lat: number;
   lng: number;
   annualTuitionKRW: number; // Public API value if present, else static reference estimate (만원 * 10,000)
-  websiteUrl: string;
-  admissionsUrl: string; // Official admissions / international office search link
-  scholarshipUrl: string; // Official scholarship search link
+  websiteUrl: string; // Direct official university website URL
   internationalStudents: number | null; // Null until verified open API integration
   dormitoryInfo: string | null; // Null until verified open API integration
   rank: number;
@@ -122,14 +120,6 @@ function mapRegion(u: University): StudyRegion {
   return "regional";
 }
 
-function getHostname(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
-}
-
 export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
   UNIVERSITIES.map((u) => {
     const geo = GEO_META_BY_SLUG[u.slug] ?? {
@@ -137,13 +127,6 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
       lng: 127.8,
       establishment: "private",
     };
-    const host = getHostname(u.website);
-    const admissionsUrl = host
-      ? `https://www.google.com/search?q=${encodeURIComponent(`site:${host} international admissions OR TOPIK OR 외국인 입학`)}`
-      : u.website;
-    const scholarshipUrl = host
-      ? `https://www.google.com/search?q=${encodeURIComponent(`site:${host} international scholarship OR 장학금`)}`
-      : u.website;
 
     const pub = publicData.records?.[u.name];
     const resolvedTuition =
@@ -172,8 +155,6 @@ export const INTERNATIONAL_UNIVERSITIES: InternationalUniversityRecord[] =
       lng: geo.lng,
       annualTuitionKRW: resolvedTuition,
       websiteUrl: u.website,
-      admissionsUrl,
-      scholarshipUrl,
       internationalStudents: resolvedIntlStudents,
       dormitoryInfo: resolvedDormitoryInfo,
       rank: u.rank,

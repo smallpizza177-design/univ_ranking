@@ -403,26 +403,26 @@ export function MainDashboard({ universities }: MainDashboardProps) {
   const uniB = selectedUnis[1];
 
   return (
-    <div className="space-y-5">
-      {/* 담백한 타이틀 + 전국 200개교 기준 상위 % 그룹 버튼 */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+    <div className="space-y-8">
+      {/* 담백한 에디토리얼 타이틀 + 전국 200개교 기준 상위 % 필 필터 */}
+      <section className="space-y-5 pt-2">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+          <h1 className="text-4xl font-bold tracking-tight text-[#1F2421] sm:text-5xl">
             대학 순위 비교
           </h1>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs font-medium text-[#757975]">
             전국 4년제 200개교 기준 상위 %
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setTierFilter("전체")}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
               tierFilter === "전체"
-                ? "border-slate-900 bg-slate-900 text-white"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                ? "bg-[#2B4C7E] text-white"
+                : "bg-white text-[#525854] hover:bg-[#EEEAE0] hover:text-[#1F2421]"
             }`}
           >
             <span>전체</span>
@@ -436,10 +436,10 @@ export function MainDashboard({ universities }: MainDashboardProps) {
                 key={t}
                 type="button"
                 onClick={() => setTierFilter(active ? "전체" : t)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
                   active
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    ? "bg-[#1F2421] text-white"
+                    : "bg-white text-[#525854] hover:bg-[#EEEAE0] hover:text-[#1F2421]"
                 }`}
               >
                 <span
@@ -456,19 +456,19 @@ export function MainDashboard({ universities }: MainDashboardProps) {
 
       {/* 인풋-아웃풋 산점도 (기준선 제거, 그룹군 배경 음영 + Dimming) */}
       <section className="panel overflow-hidden" aria-label="인풋 아웃풋 산점도">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
-          <span className="text-xs font-bold text-slate-900 sm:text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F2421]/6 px-5 py-4 sm:px-6">
+          <span className="text-sm font-bold tracking-tight text-[#1F2421]">
             인풋–아웃풋
           </span>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setShowAllLabels((v) => !v)}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors sm:text-xs ${
+              className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors sm:text-xs ${
                 showAllLabels
-                  ? "border-blue-200 bg-blue-50 text-blue-700"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "bg-[#2B4C7E] text-white"
+                  : "bg-[#FAF8F3] text-[#525854] hover:bg-[#EEEAE0]"
               }`}
             >
               전체 대학명

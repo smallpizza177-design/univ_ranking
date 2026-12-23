@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --bg-page: #f8f9fb;
+  --bg-page: #faf8f3;
   --bg-surface: #ffffff;
-  --border-subtle: #e5e7eb;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
+  --bg-subtle: #f2eee5;
+  --border-hairline: rgba(31, 36, 33, 0.08);
+  --text-primary: #1f2421;
+  --text-secondary: #525854;
+  --text-muted: #757975;
+  --accent-indigo: #2b4c7e;
+  --accent-celadon: #3d7a74;
+  --accent-yeonji: #b84a39;
 }
 
 @layer base {
@@ -31,34 +33,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-}
-
-/* Studying in Korea (/en, /vi, /zh) 절제된 한국적 미니멀 톤 */
-.hanji-page {
-  background-color: #faf8f3;
-  color: #1f2421;
-}
-
+/* 전 언어 공통 에디토리얼 플랫 표면 (과한 보더·그림자 제거) */
+.panel,
 .hanji-card {
-  background-color: #fffdf9;
-  border: 1px solid #e5e0d5;
-  border-radius: 10px;
+  background-color: var(--bg-surface);
+  border-radius: 18px;
 }
 
-.hanji-accent-blue {
-  color: #2b4c7e;
+.hanji-page {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
 }
-
-.hanji-accent-celadon {
-  color: #3d7a74;
-}
-
-.hanji-accent-yeonji {
-  color: #b84a39;
-}
-
