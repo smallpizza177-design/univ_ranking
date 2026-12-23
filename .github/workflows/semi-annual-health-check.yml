@@ -1,0 +1,89 @@
+name: Semi-Annual Health Check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 1월 1일, 7월 1일 UTC 00:00 (한국 시간 09:00)
+    - cron: "0 0 1 1,7 *"
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: semi-annual-health-check
+  cancel-in-progress: false
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run URL & FX health check
+        id: health
+        run: node scripts/health-check.mjs --apply-redirects
+
+      - name: Verify production build
+        id: build
+        continue-on-error: true
+        run: npm run build
+
+      - name: Create Draft PR for same-domain redirects
+        if: steps.health.outputs.has_redirects == 'true' && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- src/lib/universities.ts src/data/international-universities.ts; then
+            echo "No redirect file changes to commit."
+            exit 0
+          fi
+
+          YEAR_MONTH="$(date -u +%Y-%m)"
+          BRANCH="chore/url-redirects-${YEAR_MONTH}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add src/lib/universities.ts src/data/international-universities.ts
+          git commit -m "chore(urls): update permanent same-domain university redirects (${YEAR_MONTH})"
+          git push -f -u origin "$BRANCH"
+
+          if gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' | grep -qE '^[0-9]+$'; then
+            echo "Draft PR already open for $BRANCH."
+          else
+            gh pr create \
+              --draft \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(urls): update permanent university redirects (${YEAR_MONTH})" \
+              --body-file health-report.md
+          fi
+
+      - name: Open issue on broken URLs, stale FX, or build failure
+        if: steps.health.outputs.needs_issue == 'true' || steps.build.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DATE_STR="$(date -u +%Y-%m-%d)"
+          if [ "${{ steps.build.outcome }}" != "success" ]; then
+            printf "\n## Build Status\n\n- **npm run build:** FAILED\n" >> health-report.md
+          fi
+
+          gh issue create \
+            --title "[Health Check] Action needed (${DATE_STR})" \
+            --body-file health-report.md
